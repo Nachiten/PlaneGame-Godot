@@ -147,12 +147,6 @@ surface_material_override/0 = ExtResource("10_ihswf")
 [node name="SM_Veh_Plane_Stunt_01_Prop" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="11" unique_id=913190081]
 surface_material_override/0 = ExtResource("9_0jx2i")
 
-[node name="SM_Veh_Plane_Stunt_01_Wheels" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="12" unique_id=1442890533]
-surface_material_override/0 = ExtResource("9_0jx2i")
-
-[node name="SM_Veh_Plane_Stunt_01_Wing_L" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="13" unique_id=937035213]
-surface_material_override/0 = ExtResource("9_0jx2i")
-
 [node name="Camera3D" type="Camera3D" parent="." unique_id=2031219098]
 transform = Transform3D(-1, -1.0658142e-14, 1.5099579e-07, 6.25373e-08, 0.91020143, 0.41416594, -1.3743659e-07, 0.41416594, -0.91020143, 0, 38.201576, -12.943382)
 current = true

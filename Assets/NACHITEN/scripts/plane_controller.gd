@@ -80,6 +80,11 @@ func _ready() -> void:
 	# Buscar nodo visual y hélice
 	_visual_mesh = find_child("SM_Veh_Plane_Stunt_01", true, false) as Node3D
 	_propeller = find_child("SM_Veh_Plane_Stunt_01_Prop", true, false) as Node3D
+	if _visual_mesh:
+		var plane_mat := preload("res://Assets/Synty/PolygonStarter/Materials/Plane/PolygonStarter_Mat_Plane_01_mat.tres")
+		for child in _visual_mesh.get_children():
+			if child is MeshInstance3D and not child.get_surface_override_material(0):
+				child.set_surface_override_material(0, plane_mat)
 
 	# Desactivar colisión interna del modelo para evitar que el avión choque contra sí mismo
 	var internal_collider := find_child("MeshCollider", true, false) as CollisionObject3D
