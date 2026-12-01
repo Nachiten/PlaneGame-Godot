@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+signal crashed
+
 ## Casual Flight Controller
 ## Controles:
 ##   W / Flecha Arriba  → Inclinar hacia abajo (Pitch down / picar)
@@ -57,6 +59,7 @@ var _smooth_pitch: float = 0.0
 var _smooth_yaw: float = 0.0
 var _current_bank: float = 0.0
 var _is_destroyed: bool = false
+var _controls_enabled: bool = true
 
 
 func _ready() -> void:
@@ -91,6 +94,8 @@ func _physics_process(delta: float) -> void:
 	if _is_destroyed:
 		if Input.is_physical_key_pressed(KEY_R):
 			get_tree().reload_current_scene()
+		return
+	if not _controls_enabled:
 		return
 
 	_process_speed(delta)
@@ -221,8 +226,17 @@ func _on_crash(contact_point: Vector3, impact_vel: Vector3) -> void:
 	if cam and cam.has_method("on_target_destroyed"):
 		cam.on_target_destroyed(fuselage_debris if fuselage_debris else self)
 
+	crashed.emit()
+
 	# Mostrar pantalla de impacto en el HUD
 	_show_crash_hud()
+
+
+func set_controls_enabled(enabled: bool) -> void:
+	_controls_enabled = enabled
+	if not enabled:
+		_current_speed = 0.0
+		velocity = Vector3.ZERO
 
 
 func _show_crash_hud() -> void:

@@ -1,9 +1,24 @@
-[gd_scene load_steps=3 format=3 uid="uid://c4lcadfuat25q"]
+[gd_scene format=3 uid="uid://c4lcadfuat25q"]
 
-[ext_resource type="ArrayMesh" uid="uid://c8opgepw8b3bt" path="res://assets/Synty/PolygonStarter/Models/extracted/SM_Prop_Plane_Ring_01.res" id="1_xhg2j"]
+[ext_resource type="ArrayMesh" uid="uid://c8opgepw8b3bt" path="res://Assets/Synty/PolygonStarter/Models/extracted/SM_Prop_Plane_Ring_01.res" id="1_xhg2j"]
 [ext_resource type="Material" uid="uid://bprw8jx500qd0" path="res://Assets/Synty/PolygonStarter/Materials/PolygonStarter_Mat_01_mat.tres" id="2_wum3s"]
+[ext_resource type="Script" path="res://Assets/NACHITEN/scripts/ring_checkpoint.gd" id="3_ring_cp"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_ring_trigger"]
+height = 4.5
+radius = 7.8
 
 [node name="SM_Prop_Plane_Ring_01" type="MeshInstance3D"]
 gi_mode = 2
 mesh = ExtResource("1_xhg2j")
 surface_material_override/0 = ExtResource("2_wum3s")
+script = ExtResource("3_ring_cp")
+
+[node name="TriggerArea" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 1
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TriggerArea"]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0)
+shape = SubResource("CylinderShape3D_ring_trigger")
