@@ -28,7 +28,7 @@ extends Node3D
 ## Si está activo, detecta automáticamente los aros y esculpe un cañón para que nunca queden enterrados
 @export var clear_rings_path: bool = true
 ## Radio de despeje alrededor de cada aro
-@export var ring_clear_radius: float = 85.0
+@export var ring_clear_radius: float = 72.0
 
 @export_group("Visual y Física")
 ## Estilo Low-Poly con caras facetadas
@@ -88,8 +88,15 @@ func _collect_ring_positions() -> void:
 	var root := get_tree().current_scene if get_tree() else get_parent()
 	if not root:
 		return
+	var ring_nodes: Array[Node3D] = []
 	for node in root.find_children("*Ring*", "Node3D", true, false):
-		_ring_positions.append((node as Node3D).global_position)
+		if node is Node3D:
+			ring_nodes.append(node as Node3D)
+	ring_nodes.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		return a.name.naturalnocasecmp_to(b.name) < 0
+	)
+	for r in ring_nodes:
+		_ring_positions.append(r.global_position)
 
 
 ## Genera la malla procedural de montañas y la colisión de alto rendimiento
@@ -204,15 +211,45 @@ func get_height_at(world_x: float, world_z: float) -> float:
 		spawn_factor = spawn_factor * spawn_factor * (3.0 - 2.0 * spawn_factor)
 		h *= spawn_factor
 
-	# 2. Cañón automático alrededor de los aros
+	# 2. Cañón automático continuo a lo largo del recorrido entre aros
 	if clear_rings_path and _ring_positions.size() > 0:
-		for ring_pos in _ring_positions:
-			var d_ring: float = Vector2(world_x - ring_pos.x, world_z - ring_pos.z).length()
-			if d_ring < ring_clear_radius:
-				var ring_factor: float = clampf(d_ring / ring_clear_radius, 0.0, 1.0)
+		var r_clear: float = ring_clear_radius
+		var r_clear_sq: float = r_clear * r_clear
+		var count: int = _ring_positions.size()
+		if count == 1:
+			var rp: Vector3 = _ring_positions[0]
+			var dx: float = world_x - rp.x
+			var dz: float = world_z - rp.z
+			var d_sq: float = dx * dx + dz * dz
+			if d_sq < r_clear_sq:
+				var ring_factor: float = sqrt(d_sq) / r_clear
 				ring_factor = ring_factor * ring_factor * (3.0 - 2.0 * ring_factor)
-				# La altura máxima permitida bajo el aro es al menos 14m por debajo
-				var max_allowed: float = maxf(0.0, ring_pos.y - 14.0)
+				var max_allowed: float = maxf(0.0, rp.y - 14.0)
 				h = minf(h, lerpf(max_allowed, h, ring_factor))
+		else:
+			for i in range(count - 1):
+				var a: Vector3 = _ring_positions[i]
+				var b: Vector3 = _ring_positions[i + 1]
+				if world_x < minf(a.x, b.x) - r_clear or world_x > maxf(a.x, b.x) + r_clear:
+					continue
+				if world_z < minf(a.z, b.z) - r_clear or world_z > maxf(a.z, b.z) + r_clear:
+					continue
+				var abx: float = b.x - a.x
+				var abz: float = b.z - a.z
+				var ab_len_sq: float = abx * abx + abz * abz
+				var t: float = 0.0
+				if ab_len_sq > 0.0001:
+					t = clampf(((world_x - a.x) * abx + (world_z - a.z) * abz) / ab_len_sq, 0.0, 1.0)
+				var cx: float = a.x + abx * t
+				var cz: float = a.z + abz * t
+				var dx: float = world_x - cx
+				var dz: float = world_z - cz
+				var d_sq: float = dx * dx + dz * dz
+				if d_sq < r_clear_sq:
+					var ring_factor: float = sqrt(d_sq) / r_clear
+					ring_factor = ring_factor * ring_factor * (3.0 - 2.0 * ring_factor)
+					var path_y: float = lerpf(a.y, b.y, t)
+					var max_allowed: float = maxf(0.0, path_y - 14.0)
+					h = minf(h, lerpf(max_allowed, h, ring_factor))
 
 	return h

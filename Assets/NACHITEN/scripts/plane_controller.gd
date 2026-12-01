@@ -17,9 +17,25 @@ signal crashed
 ## Velocidad máxima acelerando
 @export var max_speed: float = 65.0
 ## Velocidad mínima frenando
-@export var min_speed: float = 15.0
+@export var min_speed: float = 22.0
 ## Suavizado de aceleración/frenado
 @export var speed_lerp: float = 2.5
+
+# -- Boost / Stamina --
+@export_group("Boost")
+## Capacidad máxima de la barra de boost
+@export var boost_max: float = 100.0
+## Consumo por segundo al acelerar
+@export var boost_drain_rate: float = 28.0
+## Recarga pasiva por segundo cuando no se acelera
+@export var boost_regen_rate: float = 16.0
+## Demora (seg) antes de empezar a recargar tras soltar el boost
+@export var boost_regen_delay: float = 0.8
+## Mínimo (%) necesario para reactivar el boost si se agotó por completo
+@export var boost_exhausted_threshold: float = 25.0
+## Cantidad de boost recuperada al atravesar un aro
+@export var boost_ring_bump: float = 35.0
+@export_group("")
 
 # -- Maniobrabilidad --
 ## Velocidad de cabeceo (grados/seg)
@@ -43,19 +59,30 @@ signal crashed
 
 # -- Debug --
 @export_group("Debug")
-## Mostrar texto de telemetría / debug en pantalla
-@export var show_debug_hud: bool = true
+## Mostrar texto de telemetría / debug en pantalla (F3)
+@export var show_debug_hud: bool = false
+## Mostrar caja de controles arriba a la derecha (F4)
+@export var show_controls_hud: bool = true
 
 # -- Referencias internas --
 var _visual_mesh: Node3D = null
 var _propeller: Node3D = null
 var _debug_label: Label = null
 var _debug_hud_layer: CanvasLayer = null
+var _controls_hud_layer: CanvasLayer = null
+var _boost_hud_layer: CanvasLayer = null
+var _boost_bar: ProgressBar = null
+var _boost_fill_style: StyleBoxFlat = null
+var _boost_label: Label = null
 var _destruction: PlaneDestruction = null
 var _engine_player: AudioStreamPlayer = null
 
 # Estado interno
 var _current_speed: float = 0.0
+var _boost: float = 0.0
+var _boost_regen_cooldown: float = 0.0
+var _boost_exhausted: bool = false
+var _is_boosting: bool = false
 var _smooth_pitch: float = 0.0
 var _smooth_yaw: float = 0.0
 var _current_bank: float = 0.0
@@ -65,8 +92,11 @@ var _controls_enabled: bool = true
 
 func _ready() -> void:
 	_current_speed = base_speed
+	_boost = boost_max
 	_setup_input_actions()
 	_setup_debug_hud()
+	_setup_controls_hud()
+	_setup_boost_hud()
 	_setup_engine_audio()
 
 	# Inicializar script de desmembramiento físico y explosión
@@ -92,6 +122,14 @@ func _ready() -> void:
 		internal_collider.collision_mask = 0
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_F3 and _debug_hud_layer:
+			_debug_hud_layer.visible = not _debug_hud_layer.visible
+		elif event.physical_keycode == KEY_F4 and _controls_hud_layer:
+			_controls_hud_layer.visible = not _controls_hud_layer.visible
+
+
 func _physics_process(delta: float) -> void:
 	if _is_destroyed:
 		if Input.is_physical_key_pressed(KEY_R):
@@ -105,6 +143,7 @@ func _physics_process(delta: float) -> void:
 	_process_movement(delta)
 	_process_visuals(delta)
 	_update_engine_audio(delta)
+	_update_boost_hud()
 	_update_debug_hud()
 
 
@@ -134,13 +173,43 @@ func _process_speed(delta: float) -> void:
 
 	var is_accel: bool = Input.is_action_pressed("accelerate") or Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_SPACE)
 	var is_brake: bool = Input.is_action_pressed("brake") or Input.is_physical_key_pressed(KEY_CTRL)
+	var wants_boost: bool = is_accel and not is_brake
 
-	if is_accel and not is_brake:
+	_is_boosting = false
+	if wants_boost and not _boost_exhausted and _boost > 0.0:
+		_is_boosting = true
+		_boost = maxf(0.0, _boost - boost_drain_rate * delta)
+		_boost_regen_cooldown = boost_regen_delay
+		if _boost <= 0.0:
+			_boost_exhausted = true
 		target_speed = max_speed
-	elif is_brake and not is_accel:
-		target_speed = min_speed
+	else:
+		if _boost_regen_cooldown > 0.0:
+			_boost_regen_cooldown = maxf(0.0, _boost_regen_cooldown - delta)
+		elif _boost < boost_max:
+			_boost = minf(boost_max, _boost + boost_regen_rate * delta)
+			if _boost_exhausted and _boost >= boost_exhausted_threshold:
+				_boost_exhausted = false
+
+		if is_brake and not is_accel:
+			target_speed = min_speed
 
 	_current_speed = lerp(_current_speed, target_speed, 1.0 - exp(-speed_lerp * delta))
+
+
+## Recarga boost (usado al atravesar aros u otros eventos)
+func add_boost(amount: float) -> void:
+	if amount <= 0.0 or boost_max <= 0.0:
+		return
+	_boost = minf(boost_max, _boost + amount)
+	_boost_regen_cooldown = 0.0
+	if _boost_exhausted and _boost >= boost_exhausted_threshold:
+		_boost_exhausted = false
+	_update_boost_hud()
+
+
+func on_ring_passed() -> void:
+	add_boost(boost_ring_bump)
 
 
 func _process_steering(delta: float) -> void:
@@ -233,6 +302,9 @@ func _on_crash(contact_point: Vector3, impact_vel: Vector3) -> void:
 
 	crashed.emit()
 
+	if _boost_hud_layer:
+		_boost_hud_layer.visible = false
+
 	# Mostrar pantalla de impacto en el HUD
 	_show_crash_hud()
 
@@ -247,10 +319,9 @@ func set_controls_enabled(enabled: bool) -> void:
 
 
 func _show_crash_hud() -> void:
-	if not _debug_hud_layer:
-		_debug_hud_layer = CanvasLayer.new()
-		_debug_hud_layer.name = "CrashHUD"
-		add_child(_debug_hud_layer)
+	var crash_layer := CanvasLayer.new()
+	crash_layer.name = "CrashHUD"
+	add_child(crash_layer)
 
 	# Panel central de Game Over
 	var panel := PanelContainer.new()
@@ -295,7 +366,7 @@ func _show_crash_hud() -> void:
 	vbox.add_child(hint)
 
 	panel.add_child(vbox)
-	_debug_hud_layer.add_child(panel)
+	crash_layer.add_child(panel)
 
 
 
@@ -312,11 +383,9 @@ func _process_visuals(delta: float) -> void:
 
 
 func _setup_debug_hud() -> void:
-	if not show_debug_hud:
-		return
-
 	_debug_hud_layer = CanvasLayer.new()
 	_debug_hud_layer.name = "PlaneDebugHUD"
+	_debug_hud_layer.visible = show_debug_hud
 	add_child(_debug_hud_layer)
 
 	# Fondo semitransparente para legibilidad
@@ -338,7 +407,7 @@ func _setup_debug_hud() -> void:
 
 
 func _update_debug_hud() -> void:
-	if not _debug_label:
+	if not _debug_label or not _debug_hud_layer or not _debug_hud_layer.visible:
 		return
 
 	var pos: Vector3 = global_position
@@ -348,6 +417,114 @@ func _update_debug_hud() -> void:
 		rot.x, rot.y, rot.z,
 		_current_speed
 	]
+
+
+func _setup_controls_hud() -> void:
+	_controls_hud_layer = CanvasLayer.new()
+	_controls_hud_layer.name = "ControlsHUD"
+	_controls_hud_layer.visible = show_controls_hud
+	add_child(_controls_hud_layer)
+
+	var panel := PanelContainer.new()
+	panel.name = "ControlsPanel"
+	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	panel.position = Vector2(-196, 12)
+	panel.custom_minimum_size = Vector2(184, 0)
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.08, 0.12, 0.70)
+	style.border_color = Color(0.7, 0.85, 1.0, 0.35)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 10.0
+	style.content_margin_right = 10.0
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	panel.add_theme_stylebox_override("panel", style)
+
+	var label := Label.new()
+	label.text = "CONTROLES  [F4]\nW / S     Cabeceo\nA / D     Virar\nShift     Boost\nCtrl      Frenar\nR         Reiniciar\nF3        Debug"
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+	label.add_theme_constant_override("outline_size", 2)
+	panel.add_child(label)
+
+	_controls_hud_layer.add_child(panel)
+
+
+func _setup_boost_hud() -> void:
+	_boost_hud_layer = CanvasLayer.new()
+	_boost_hud_layer.name = "BoostHUD"
+	add_child(_boost_hud_layer)
+
+	var container := PanelContainer.new()
+	container.name = "BoostPanel"
+	container.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	container.position = Vector2(-130, -82)
+	container.custom_minimum_size = Vector2(260, 30)
+
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.05, 0.08, 0.12, 0.72)
+	panel_style.border_color = Color(0.35, 0.75, 1.0, 0.55)
+	panel_style.set_border_width_all(1)
+	panel_style.set_corner_radius_all(6)
+	panel_style.content_margin_left = 10.0
+	panel_style.content_margin_right = 10.0
+	panel_style.content_margin_top = 6.0
+	panel_style.content_margin_bottom = 6.0
+	container.add_theme_stylebox_override("panel", panel_style)
+
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 10)
+
+	_boost_label = Label.new()
+	_boost_label.text = "BOOST"
+	_boost_label.add_theme_font_size_override("font_size", 12)
+	_boost_label.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
+	hbox.add_child(_boost_label)
+
+	_boost_bar = ProgressBar.new()
+	_boost_bar.min_value = 0.0
+	_boost_bar.max_value = boost_max
+	_boost_bar.value = _boost
+	_boost_bar.show_percentage = false
+	_boost_bar.custom_minimum_size = Vector2(180, 12)
+	_boost_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	var bg_style := StyleBoxFlat.new()
+	bg_style.bg_color = Color(0.12, 0.16, 0.22, 0.9)
+	bg_style.set_corner_radius_all(4)
+	_boost_bar.add_theme_stylebox_override("background", bg_style)
+
+	_boost_fill_style = StyleBoxFlat.new()
+	_boost_fill_style.bg_color = Color(0.2, 0.82, 1.0)
+	_boost_fill_style.set_corner_radius_all(4)
+	_boost_bar.add_theme_stylebox_override("fill", _boost_fill_style)
+
+	hbox.add_child(_boost_bar)
+	container.add_child(hbox)
+	_boost_hud_layer.add_child(container)
+
+
+func _update_boost_hud() -> void:
+	if not _boost_bar or not _boost_fill_style:
+		return
+	_boost_bar.max_value = boost_max
+	_boost_bar.value = _boost
+
+	if _boost_exhausted:
+		_boost_fill_style.bg_color = Color(1.0, 0.32, 0.25)
+		if _boost_label:
+			_boost_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
+	elif _is_boosting:
+		_boost_fill_style.bg_color = Color(1.0, 0.72, 0.15)
+		if _boost_label:
+			_boost_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.4))
+	else:
+		_boost_fill_style.bg_color = Color(0.2, 0.82, 1.0)
+		if _boost_label:
+			_boost_label.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
 
 
 func _setup_engine_audio() -> void:

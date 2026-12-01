@@ -34,6 +34,7 @@ var _win_sfx: AudioStreamWAV = null
 var _hud_layer: CanvasLayer = null
 var _rings_label: Label = null
 var _timer_label: Label = null
+var _elapsed_label: Label = null
 var _best_label: Label = null
 var _status_hint_label: Label = null
 var _bonus_label: Label = null
@@ -135,6 +136,9 @@ func _on_ring_passed(ring_index: int) -> void:
 
 	_play_ring_sfx(ring_index)
 
+	if _player and _player.has_method("on_ring_passed"):
+		_player.call("on_ring_passed")
+
 	# Sumar tiempo bonus a partir del segundo aro (el primero arranca el reloj)
 	if ring_index > 0:
 		_time_remaining += bonus_time_per_ring
@@ -219,13 +223,16 @@ func _update_hud_labels() -> void:
 		_rings_label.text = "AROS: %d / %d" % [_current_index, _rings.size()]
 
 	if _timer_label:
-		_timer_label.text = "TIEMPO: %5.1f s" % _time_remaining
+		_timer_label.text = "RESTANTE: %5.1f s" % _time_remaining
 		if _state == GameState.PLAYING and _time_remaining <= 5.0:
 			_timer_label.add_theme_color_override("font_color", Color(1.0, 0.25, 0.2))
 		elif _state == GameState.PLAYING and _time_remaining <= 10.0:
 			_timer_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
 		else:
 			_timer_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+
+	if _elapsed_label:
+		_elapsed_label.text = "ACTUAL: %5.2f s" % _elapsed_time
 
 	if _best_label:
 		if _best_time >= 0.0:
@@ -299,8 +306,8 @@ func _setup_hud() -> void:
 	var top_panel := PanelContainer.new()
 	top_panel.name = "TopBar"
 	top_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	top_panel.position = Vector2(-230, 12)
-	top_panel.custom_minimum_size = Vector2(460, 44)
+	top_panel.position = Vector2(-300, 12)
+	top_panel.custom_minimum_size = Vector2(600, 44)
 
 	var top_style := StyleBoxFlat.new()
 	top_style.bg_color = Color(0.05, 0.08, 0.12, 0.72)
@@ -318,10 +325,12 @@ func _setup_hud() -> void:
 	hbox.add_theme_constant_override("separation", 24)
 
 	_rings_label = _make_hud_label("AROS: 0 / 20", 16, Color(1.0, 0.88, 0.35))
-	_timer_label = _make_hud_label("TIEMPO:  25.0 s", 18, Color(1.0, 1.0, 1.0))
+	_timer_label = _make_hud_label("RESTANTE:  25.0 s", 18, Color(1.0, 1.0, 1.0))
+	_elapsed_label = _make_hud_label("ACTUAL:  0.00 s", 15, Color(0.85, 0.92, 1.0))
 	_best_label = _make_hud_label("RÉCORD: --", 14, Color(0.7, 0.9, 1.0))
 	hbox.add_child(_rings_label)
 	hbox.add_child(_timer_label)
+	hbox.add_child(_elapsed_label)
 	hbox.add_child(_best_label)
 	top_panel.add_child(hbox)
 	_hud_layer.add_child(top_panel)

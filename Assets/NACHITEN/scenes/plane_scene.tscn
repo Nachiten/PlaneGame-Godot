@@ -60,89 +60,89 @@ script = ExtResource("11_circuit_mgr")
 [node name="Rings" type="Node3D" parent="."]
 
 [node name="SM_Prop_Plane_Ring_01" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(1.000000, 0.000000, 0.000000, 0.000000, 0.969855, 0.243682, 0.000000, -0.243682, 0.969855, 0.000, 30.000, 35.300)
+transform = Transform3D(1.000000, 0.000000, 0.000000, 0.000000, 0.999201, 0.039968, 0.000000, -0.039968, 0.999201, 0.000, 320.000, 95.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_02" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(1.000000, 0.000000, 0.000000, 0.000000, 0.919145, 0.393919, 0.000000, -0.393919, 0.919145, 0.000, 45.000, 95.000)
+transform = Transform3D(0.977802, 0.014599, 0.209020, 0.000000, 0.997570, -0.069673, -0.209529, 0.068127, 0.975426, 0.000, 325.000, 220.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_03" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(1.000000, 0.000000, 0.000000, 0.000000, 0.882353, 0.470588, 0.000000, -0.470588, 0.882353, 0.000, 75.000, 165.000)
+transform = Transform3D(0.917556, 0.071767, 0.391077, 0.000000, 0.983576, -0.180497, -0.397607, 0.165616, 0.902485, 30.000, 315.000, 360.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_04" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.982872, -0.081281, 0.165395, 0.000000, 0.897480, 0.441054, -0.184289, -0.433500, 0.882109, 0.000, 115.000, 240.000)
+transform = Transform3D(0.836048, 0.200193, 0.510829, 0.000000, 0.931055, -0.364878, -0.548656, 0.305056, 0.778407, 95.000, 285.000, 510.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_05" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.894427, -0.197407, 0.401286, 0.000000, 0.897303, 0.441415, -0.447214, -0.394813, 0.802572, 15.000, 155.000, 320.000)
+transform = Transform3D(0.771930, 0.228903, 0.593066, 0.000000, 0.932923, -0.360076, -0.635707, 0.277953, 0.720152, 200.000, 210.000, 670.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_06" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.756823, -0.266839, 0.596671, 0.000000, 0.912871, 0.408248, -0.653620, -0.308972, 0.690882, 65.000, 210.000, 420.000)
+transform = Transform3D(0.789352, -0.156221, 0.593732, 0.000000, 0.967084, 0.254457, -0.613941, -0.200856, 0.763370, 340.000, 125.000, 840.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_07" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.630593, 0.018818, 0.775886, 0.000000, 0.999706, -0.024246, -0.776114, 0.015290, 0.630407, 160.000, 275.000, 530.000)
+transform = Transform3D(0.884918, 0.171436, 0.433047, 0.000000, 0.929790, -0.368090, -0.465746, 0.325729, 0.822788, 480.000, 185.000, 1020.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_08" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.573462, 0.099920, 0.813116, 0.000000, 0.992534, -0.121967, -0.819232, 0.069944, 0.569181, 320.000, 270.000, 660.000)
+transform = Transform3D(0.894427, 0.124833, -0.429438, -0.000000, 0.960252, 0.279135, 0.447214, -0.249666, 0.858876, 580.000, 100.000, 1210.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_09" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.668965, 0.148856, 0.728236, 0.000000, 0.979742, -0.200265, -0.743294, 0.133970, 0.655413, 520.000, 240.000, 800.000)
+transform = Transform3D(0.725953, -0.177696, -0.664392, -0.000000, 0.966045, -0.258375, 0.687745, 0.187568, 0.701303, 480.000, 165.000, 1410.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_10" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.933346, 0.042230, 0.356486, 0.000000, 0.993056, -0.117641, -0.358979, 0.109799, 0.926865, 720.000, 185.000, 980.000)
+transform = Transform3D(0.687745, 0.162215, -0.707597, -0.000000, 0.974715, 0.223452, 0.725953, -0.153678, 0.670355, 300.000, 95.000, 1600.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_11" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.860292, 0.069201, -0.505084, -0.000000, 0.990744, 0.135741, 0.509802, -0.116777, 0.852329, 820.000, 152.000, 1240.000)
+transform = Transform3D(0.727013, 0.245973, -0.641053, -0.000000, 0.933631, 0.358236, 0.686624, -0.260442, 0.678762, 110.000, 155.000, 1780.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_12" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.600000, 0.156893, -0.784465, -0.000000, 0.980581, 0.196116, 0.800000, -0.117670, 0.588348, 660.000, 195.000, 1510.000)
+transform = Transform3D(0.789352, 0.191815, -0.583207, -0.000000, 0.949940, 0.312432, 0.613941, -0.246619, 0.749837, -60.000, 250.000, 1960.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_13" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.538389, -0.164448, -0.826495, -0.000000, 0.980775, -0.195145, 0.842696, 0.105064, 0.528038, 340.000, 275.000, 1750.000)
+transform = Transform3D(0.978550, -0.031457, -0.203595, -0.000000, 0.988273, -0.152696, 0.206010, 0.149421, 0.967075, -200.000, 325.000, 2140.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_14" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.600000, -0.114799, -0.791720, -0.000000, 0.989650, -0.143499, 0.800000, 0.086100, 0.593790, -20.000, 190.000, 1980.000)
+transform = Transform3D(0.884918, 0.227223, 0.406558, 0.000000, 0.872917, -0.487869, -0.465746, 0.431724, 0.772460, -240.000, 295.000, 2330.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_15" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.955064, 0.034897, -0.294338, -0.000000, 0.993045, 0.117735, 0.296399, -0.112445, 0.948422, -340.000, 132.000, 2220.000)
+transform = Transform3D(0.707107, 0.199840, 0.678280, 0.000000, 0.959233, -0.282617, -0.707107, 0.199840, 0.678280, -140.000, 175.000, 2520.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_16" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.786318, -0.177793, 0.591686, 0.000000, 0.957698, 0.287775, -0.617822, -0.226283, 0.753056, -430.000, 168.000, 2510.000)
+transform = Transform3D(0.668965, -0.187141, 0.719350, 0.000000, 0.967786, 0.251772, -0.743294, -0.168427, 0.647415, 40.000, 100.000, 2700.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_17" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.576683, -0.154220, 0.802280, 0.000000, 0.982021, 0.188772, -0.816968, -0.108861, 0.566315, -210.000, 275.000, 2790.000)
+transform = Transform3D(0.687745, 0.174977, 0.704550, 0.000000, 0.970518, -0.241030, -0.725953, 0.165767, 0.667468, 240.000, 170.000, 2880.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_18" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.560309, 0.391266, 0.730044, 0.000000, 0.881394, -0.472382, -0.828283, 0.264680, 0.493853, 130.000, 355.000, 3030.000)
+transform = Transform3D(0.784883, -0.256345, 0.564133, 0.000000, 0.910414, 0.413698, -0.619644, -0.324704, 0.714569, 430.000, 105.000, 3060.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_19" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.604386, -0.303540, 0.736601, 0.000000, 0.924575, 0.381000, -0.796691, -0.230272, 0.558801, 470.000, 135.000, 3260.000)
+transform = Transform3D(0.928477, -0.156384, 0.336861, 0.000000, 0.907025, 0.421076, -0.371391, -0.390959, 0.842152, 580.000, 215.000, 3250.000)
 cast_shadow = 0
 
 [node name="SM_Prop_Plane_Ring_20" parent="Rings" instance=ExtResource("1_lmd21")]
-transform = Transform3D(0.604386, -0.303540, 0.736601, 0.000000, 0.924575, 0.381000, -0.796691, -0.230272, 0.558801, 760.000, 285.000, 3480.000)
+transform = Transform3D(0.928477, -0.156384, 0.336861, 0.000000, 0.907025, 0.421076, -0.371391, -0.390959, 0.842152, 660.000, 315.000, 3450.000)
 cast_shadow = 0
 
 [node name="PlayerPlane" type="CharacterBody3D" parent="." unique_id=988613104]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 30, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 320, 0)
 script = ExtResource("4_plane_ctrl")
-min_speed = 5.0
+min_speed = 22.0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="PlayerPlane" unique_id=47915910]
 shape = SubResource("SphereShape3D_plane01")
