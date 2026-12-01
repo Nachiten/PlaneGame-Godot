@@ -60,7 +60,7 @@ func _ready() -> void:
 
 func _collect_rings() -> void:
 	_rings.clear()
-	var root := get_tree().current_scene if get_tree() else get_parent()
+	var root := get_tree().current_scene if (get_tree() and get_tree().current_scene) else get_parent()
 	if not root:
 		return
 
@@ -81,7 +81,7 @@ func _collect_rings() -> void:
 
 
 func _find_player_and_camera() -> void:
-	var root := get_tree().current_scene if get_tree() else get_parent()
+	var root := get_tree().current_scene if (get_tree() and get_tree().current_scene) else get_parent()
 	if not root:
 		return
 	_player = root.find_child("PlayerPlane", true, false) as Node3D
@@ -107,7 +107,8 @@ func _process(delta: float) -> void:
 			_time_remaining = 0.0
 			_on_time_expired()
 
-	_update_hud_labels()
+	if _state == GameState.READY or _state == GameState.PLAYING:
+		_update_hud_labels()
 	_update_waypoint_indicator()
 
 
@@ -155,6 +156,7 @@ func _on_circuit_completed() -> void:
 		_waypoint_container.visible = false
 	if _player and _player.has_method("set_controls_enabled"):
 		_player.call("set_controls_enabled", false)
+	_update_hud_labels()
 
 	var is_new_record := _best_time < 0.0 or _elapsed_time < _best_time
 	if is_new_record:
@@ -178,6 +180,7 @@ func _on_time_expired() -> void:
 		_waypoint_container.visible = false
 	if _player and _player.has_method("set_controls_enabled"):
 		_player.call("set_controls_enabled", false)
+	_update_hud_labels()
 
 	_show_end_banner(
 		"¡SE ACABÓ EL TIEMPO!",
@@ -507,7 +510,7 @@ func _build_chime_wav(notes: Array, total_dur: float) -> AudioStreamWAV:
 
 
 func _spawn_ring_particles(world_pos: Vector3, is_final: bool) -> void:
-	var scene_root := get_tree().current_scene if get_tree() else get_parent()
+	var scene_root := get_tree().current_scene if (get_tree() and get_tree().current_scene) else get_parent()
 	if not scene_root:
 		return
 

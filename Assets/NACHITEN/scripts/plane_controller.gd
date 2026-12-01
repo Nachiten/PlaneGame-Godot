@@ -143,11 +143,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _is_destroyed:
-		if Input.is_physical_key_pressed(KEY_R):
-			get_tree().reload_current_scene()
-		return
-	if not _controls_enabled:
+	if _is_destroyed or not _controls_enabled:
 		return
 
 	_process_speed(delta)
@@ -324,9 +320,13 @@ func _on_crash(contact_point: Vector3, impact_vel: Vector3) -> void:
 
 func set_controls_enabled(enabled: bool) -> void:
 	_controls_enabled = enabled
+	if _boost_hud_layer:
+		_boost_hud_layer.visible = enabled
 	if not enabled:
 		_current_speed = 0.0
 		velocity = Vector3.ZERO
+		if _bounds_warning_label:
+			_bounds_warning_label.visible = false
 		if _engine_player:
 			_engine_player.stop()
 

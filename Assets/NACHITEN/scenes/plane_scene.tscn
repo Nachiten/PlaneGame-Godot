@@ -1,9 +1,7 @@
 [gd_scene format=3 uid="uid://lhg2bo86v6yl"]
 
 [ext_resource type="PackedScene" uid="uid://c4lcadfuat25q" path="res://Assets/NACHITEN/scenes/SM_Prop_Plane_Ring_01.tscn" id="1_lmd21"]
-[ext_resource type="Material" uid="uid://d1bnres68m4mj" path="res://Assets/Synty/PolygonStarter/Materials/PolygonStarter_Mat_02_mat.tres" id="2_usdmi"]
 [ext_resource type="Script" uid="uid://d1fximh51dxfx" path="res://Assets/NACHITEN/scripts/plane_controller.gd" id="4_plane_ctrl"]
-[ext_resource type="Material" uid="uid://dqwtfm7qx5lt1" path="res://Assets/NACHITEN/shaders/checkerboard_floor_material.tres" id="5_floor_mat"]
 [ext_resource type="Script" uid="uid://cw87ucib8v5j7" path="res://Assets/NACHITEN/scripts/smooth_camera.gd" id="6_smooth_cam"]
 [ext_resource type="Script" uid="uid://ck4y1p6ulg8te" path="res://Assets/NACHITEN/scripts/procedural_terrain.gd" id="7_terrain"]
 [ext_resource type="PackedScene" uid="uid://cjgh58ohjpfxa" path="res://Assets/NACHITEN/models/SM_Veh_Plane_Stunt_01.blend" id="8_b4lf6"]

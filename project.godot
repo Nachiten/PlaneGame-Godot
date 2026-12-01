@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="PlaneGame"
-config/version="1.2.0"
+config/version="1.2.1"
 run/main_scene="uid://lhg2bo86v6yl"
 config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/bg_color=Color(0, 0, 0, 1)
