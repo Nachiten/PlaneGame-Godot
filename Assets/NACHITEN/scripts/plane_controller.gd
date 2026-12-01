@@ -52,6 +52,7 @@ var _propeller: Node3D = null
 var _debug_label: Label = null
 var _debug_hud_layer: CanvasLayer = null
 var _destruction: PlaneDestruction = null
+var _engine_player: AudioStreamPlayer = null
 
 # Estado interno
 var _current_speed: float = 0.0
@@ -66,6 +67,7 @@ func _ready() -> void:
 	_current_speed = base_speed
 	_setup_input_actions()
 	_setup_debug_hud()
+	_setup_engine_audio()
 
 	# Inicializar script de desmembramiento físico y explosión
 	_destruction = find_child("PlaneDestruction", false, false) as PlaneDestruction
@@ -102,6 +104,7 @@ func _physics_process(delta: float) -> void:
 	_process_steering(delta)
 	_process_movement(delta)
 	_process_visuals(delta)
+	_update_engine_audio(delta)
 	_update_debug_hud()
 
 
@@ -215,6 +218,8 @@ func _on_crash(contact_point: Vector3, impact_vel: Vector3) -> void:
 	_is_destroyed = true
 	_current_speed = 0.0
 	velocity = Vector3.ZERO
+	if _engine_player:
+		_engine_player.stop()
 
 	# Ejecutar desmembramiento físico y shader de explosión
 	var fuselage_debris: RigidBody3D = null
@@ -237,6 +242,8 @@ func set_controls_enabled(enabled: bool) -> void:
 	if not enabled:
 		_current_speed = 0.0
 		velocity = Vector3.ZERO
+		if _engine_player:
+			_engine_player.stop()
 
 
 func _show_crash_hud() -> void:
@@ -341,3 +348,55 @@ func _update_debug_hud() -> void:
 		rot.x, rot.y, rot.z,
 		_current_speed
 	]
+
+
+func _setup_engine_audio() -> void:
+	const SAMPLE_RATE := 44100
+	const NUM_SAMPLES := 44100 # 1.0s exacto -> ciclos enteros de 55/110/165 Hz (loop sin cortes)
+	var data := PackedByteArray()
+	data.resize(NUM_SAMPLES * 2)
+
+	for i in range(NUM_SAMPLES):
+		var t: float = float(i) / float(SAMPLE_RATE)
+		var hum: float = (
+			sin(TAU * 55.0 * t) * 0.55
+			+ sin(TAU * 110.0 * t) * 0.30
+			+ sin(TAU * 165.0 * t) * 0.12
+		)
+		var clamped: int = clampi(int(hum * 0.35 * 32767.0), -32768, 32767)
+		data.encode_s16(i * 2, clamped)
+
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = SAMPLE_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = NUM_SAMPLES
+	wav.data = data
+
+	_engine_player = AudioStreamPlayer.new()
+	_engine_player.name = "EngineHumPlayer"
+	_engine_player.stream = wav
+	_engine_player.volume_db = -18.0
+	add_child(_engine_player)
+	_engine_player.play()
+
+
+func _update_engine_audio(delta: float) -> void:
+	if not _engine_player:
+		return
+	var target_pitch: float = 1.0
+	var target_vol: float = -18.0
+	if _current_speed >= base_speed and max_speed > base_speed:
+		var t: float = clampf((_current_speed - base_speed) / (max_speed - base_speed), 0.0, 1.0)
+		target_pitch = lerpf(1.0, 1.32, t)
+		target_vol = lerpf(-18.0, -13.5, t)
+	elif _current_speed < base_speed and base_speed > min_speed:
+		var t: float = clampf((_current_speed - min_speed) / (base_speed - min_speed), 0.0, 1.0)
+		target_pitch = lerpf(0.78, 1.0, t)
+		target_vol = lerpf(-22.0, -18.0, t)
+
+	var factor: float = 1.0 - exp(-6.0 * delta)
+	_engine_player.pitch_scale = lerpf(_engine_player.pitch_scale, target_pitch, factor)
+	_engine_player.volume_db = lerpf(_engine_player.volume_db, target_vol, factor)

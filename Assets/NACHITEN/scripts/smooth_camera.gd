@@ -34,6 +34,12 @@ const SACRED_RELATIVE_TRANSFORM := Transform3D(
 ## Suavizado de transición de alejamiento (zoom-out) al chocar
 @export var crash_zoom_speed: float = 2.5
 
+@export_group("Dynamic FOV")
+@export var min_fov: float = 71.0
+@export var base_fov: float = 75.0
+@export var max_fov: float = 86.0
+@export var fov_lerp: float = 4.5
+
 
 var _is_crash_cam: bool = false
 var _last_focus_pos: Vector3 = Vector3.ZERO
@@ -75,6 +81,20 @@ func _physics_process(delta: float) -> void:
 	var target_quat: Quaternion = target_tf.basis.get_rotation_quaternion()
 	var blended_quat: Quaternion = cur_quat.slerp(target_quat, rot_factor)
 	global_transform.basis = Basis(blended_quat)
+
+	# 3. FOV dinámico según velocidad
+	var target_fov: float = base_fov
+	var spd = target.get("_current_speed")
+	if spd != null:
+		var cur_s: float = float(spd)
+		var base_s: float = float(target.get("base_speed"))
+		var min_s: float = float(target.get("min_speed"))
+		var max_s: float = float(target.get("max_speed"))
+		if cur_s >= base_s and max_s > base_s:
+			target_fov = lerpf(base_fov, max_fov, clampf((cur_s - base_s) / (max_s - base_s), 0.0, 1.0))
+		elif cur_s < base_s and base_s > min_s:
+			target_fov = lerpf(min_fov, base_fov, clampf((cur_s - min_s) / (base_s - min_s), 0.0, 1.0))
+	fov = lerpf(fov, target_fov, 1.0 - exp(-fov_lerp * delta))
 
 
 ## Activa el modo de cámara cinemática de impacto al estrellarse el avión

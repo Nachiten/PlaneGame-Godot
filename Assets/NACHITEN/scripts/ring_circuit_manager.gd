@@ -26,6 +26,9 @@ var _bonus_flash_timer: float = 0.0
 
 var _player: Node3D = null
 var _camera: Camera3D = null
+var _sfx_player: AudioStreamPlayer = null
+var _ring_sfx: AudioStreamWAV = null
+var _win_sfx: AudioStreamWAV = null
 
 # UI / HUD
 var _hud_layer: CanvasLayer = null
@@ -45,6 +48,7 @@ var _waypoint_dist: Label = null
 
 func _ready() -> void:
 	_load_best_time()
+	_setup_audio()
 	_collect_rings()
 	_find_player_and_camera()
 	_setup_hud()
@@ -119,11 +123,17 @@ func _on_ring_passed(ring_index: int) -> void:
 		if _status_hint_label:
 			_status_hint_label.visible = false
 
+	var passed_pos: Vector3 = _rings[ring_index].global_position
+	var is_final_ring: bool = (_current_index + 1) >= _rings.size()
+	_spawn_ring_particles(passed_pos, is_final_ring)
+
 	_current_index += 1
 
 	if _current_index >= _rings.size():
 		_on_circuit_completed()
 		return
+
+	_play_ring_sfx(ring_index)
 
 	# Sumar tiempo bonus a partir del segundo aro (el primero arranca el reloj)
 	if ring_index > 0:
@@ -135,6 +145,7 @@ func _on_ring_passed(ring_index: int) -> void:
 
 func _on_circuit_completed() -> void:
 	_state = GameState.WON
+	_play_win_sfx()
 	_update_ring_states()
 	if _waypoint_container:
 		_waypoint_container.visible = false
@@ -420,3 +431,116 @@ func _save_best_time() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("circuit", "best_time", _best_time)
 	cfg.save(SAVE_PATH)
+
+
+func _setup_audio() -> void:
+	_sfx_player = AudioStreamPlayer.new()
+	_sfx_player.name = "CircuitSFXPlayer"
+	_sfx_player.volume_db = -4.0
+	add_child(_sfx_player)
+
+	_ring_sfx = _build_chime_wav([
+		{"freq": 587.33, "start": 0.0, "dur": 0.11},
+		{"freq": 880.00, "start": 0.06, "dur": 0.22},
+	], 0.28)
+	_win_sfx = _build_chime_wav([
+		{"freq": 523.25, "start": 0.00, "dur": 0.14},
+		{"freq": 659.25, "start": 0.09, "dur": 0.14},
+		{"freq": 783.99, "start": 0.18, "dur": 0.16},
+		{"freq": 1046.50, "start": 0.27, "dur": 0.36},
+	], 0.65)
+
+
+func _play_ring_sfx(ring_index: int) -> void:
+	if not _sfx_player or not _ring_sfx:
+		return
+	_sfx_player.stream = _ring_sfx
+	_sfx_player.pitch_scale = 1.0 + float(ring_index) * 0.012
+	_sfx_player.play()
+
+
+func _play_win_sfx() -> void:
+	if not _sfx_player or not _win_sfx:
+		return
+	_sfx_player.stream = _win_sfx
+	_sfx_player.pitch_scale = 1.0
+	_sfx_player.play()
+
+
+func _build_chime_wav(notes: Array, total_dur: float) -> AudioStreamWAV:
+	const SAMPLE_RATE := 44100
+	var num_samples: int = int(total_dur * SAMPLE_RATE)
+	var data := PackedByteArray()
+	data.resize(num_samples * 2)
+
+	for i in range(num_samples):
+		var t: float = float(i) / float(SAMPLE_RATE)
+		var sample: float = 0.0
+		for note in notes:
+			var start: float = float(note["start"])
+			var dur: float = float(note["dur"])
+			if t >= start and t < start + dur:
+				var nt: float = t - start
+				var env: float = minf(nt / 0.008, 1.0) * exp(-nt * (5.5 / dur) * 0.6)
+				var freq: float = float(note["freq"])
+				var tone: float = sin(TAU * freq * nt) * 0.8 + sin(TAU * freq * 2.0 * nt) * 0.2
+				sample += tone * env * 0.45
+
+		var clamped: int = clampi(int(sample * 32767.0), -32768, 32767)
+		data.encode_s16(i * 2, clamped)
+
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = SAMPLE_RATE
+	wav.stereo = false
+	wav.data = data
+	return wav
+
+
+func _spawn_ring_particles(world_pos: Vector3, is_final: bool) -> void:
+	var scene_root := get_tree().current_scene if get_tree() else get_parent()
+	if not scene_root:
+		return
+
+	var particles := GPUParticles3D.new()
+	particles.name = "RingPassParticles"
+	particles.one_shot = true
+	particles.explosiveness = 0.92
+	particles.lifetime = 0.85 if is_final else 0.65
+	particles.amount = 64 if is_final else 36
+
+	var pmat := ParticleProcessMaterial.new()
+	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	pmat.emission_ring_radius = 7.5
+	pmat.emission_ring_inner_radius = 6.2
+	pmat.emission_ring_height = 0.6
+	pmat.emission_ring_axis = Vector3.FORWARD
+	pmat.direction = Vector3(0, 0.35, 0)
+	pmat.spread = 180.0
+	pmat.initial_velocity_min = 10.0 if is_final else 7.0
+	pmat.initial_velocity_max = 22.0 if is_final else 16.0
+	pmat.gravity = Vector3(0, -6.0, 0)
+	pmat.scale_min = 0.4
+	pmat.scale_max = 0.95
+	particles.process_material = pmat
+
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.65, 0.65, 0.65)
+	var mat := StandardMaterial3D.new()
+	var burst_color := Color(0.25, 1.0, 0.5) if is_final else Color(1.0, 0.82, 0.18)
+	mat.albedo_color = burst_color
+	mat.emission_enabled = true
+	mat.emission = burst_color
+	mat.emission_energy_multiplier = 2.4
+	mat.roughness = 0.3
+	mesh.material = mat
+	particles.draw_pass_1 = mesh
+
+	scene_root.add_child(particles)
+	particles.global_position = world_pos
+	particles.emitting = true
+
+	get_tree().create_timer(1.5).timeout.connect(func() -> void:
+		if is_instance_valid(particles):
+			particles.queue_free()
+	)

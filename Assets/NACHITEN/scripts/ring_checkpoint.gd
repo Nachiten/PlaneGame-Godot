@@ -13,6 +13,7 @@ enum State { INACTIVE, NEXT, ACTIVE, PASSED }
 
 var _state: State = State.INACTIVE
 var _trigger_area: Area3D = null
+var _pulse_time: float = 0.0
 
 static var _mat_active: StandardMaterial3D = null
 static var _mat_next: StandardMaterial3D = null
@@ -55,18 +56,30 @@ func _apply_state() -> void:
 	match _state:
 		State.ACTIVE:
 			visible = true
+			_pulse_time = 0.0
+			set_process(true)
 			set_surface_override_material(0, _mat_active)
 			if _trigger_area:
 				_trigger_area.set_deferred("monitoring", true)
 		State.NEXT:
 			visible = true
+			set_process(false)
+			scale = Vector3.ONE
 			set_surface_override_material(0, _mat_next)
 			if _trigger_area:
 				_trigger_area.set_deferred("monitoring", false)
 		State.INACTIVE, State.PASSED:
 			visible = false
+			set_process(false)
+			scale = Vector3.ONE
 			if _trigger_area:
 				_trigger_area.set_deferred("monitoring", false)
+
+
+func _process(delta: float) -> void:
+	_pulse_time += delta
+	var s: float = 1.0 + 0.055 * (0.5 + 0.5 * sin(_pulse_time * 5.0))
+	scale = Vector3.ONE * s
 
 
 func _on_body_entered(body: Node3D) -> void:
