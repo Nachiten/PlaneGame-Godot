@@ -32,8 +32,6 @@ extends Node3D
 @export var ring_clear_radius: float = 72.0
 
 @export_group("Visual y Física")
-## Estilo Low-Poly con caras facetadas
-@export var low_poly_shading: bool = true
 ## Generar colisión tridimensional para que el avión pueda colisionar con las montañas
 @export var generate_collision: bool = true
 ## Material del terreno con shader de pasto, roca y nieve
@@ -46,6 +44,8 @@ var _mesh_instance: MeshInstance3D = null
 var _static_body: StaticBody3D = null
 var _collision_shape: CollisionShape3D = null
 var _ring_positions: Array[Vector3] = []
+
+static var _terrain_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -122,6 +122,25 @@ func generate_terrain() -> void:
 	var step_x: float = terrain_size.x / float(res_x - 1)
 	var step_z: float = terrain_size.y / float(res_z - 1)
 
+	var cache_key := ""
+	if not Engine.is_editor_hint():
+		cache_key = "%s|%s|%s|%.3f|%.6f|%d|%d|%.1f|%s|%.1f|%s" % [
+			terrain_size, center_offset, grid_resolution, max_height,
+			noise_frequency, noise_octaves, noise_seed,
+			spawn_clear_radius, str(clear_rings_path), ring_clear_radius,
+			str(_ring_positions)
+		]
+		if _terrain_cache.has(cache_key):
+			var cached: Dictionary = _terrain_cache[cache_key]
+			_mesh_instance.mesh = cached["mesh"]
+			if terrain_material:
+				_mesh_instance.material_override = terrain_material
+			if generate_collision and _collision_shape and cached.has("shape"):
+				_collision_shape.shape = cached["shape"]
+				_collision_shape.scale = Vector3(step_x, 1.0, step_z)
+				_collision_shape.position = Vector3(center_offset.x, 0.0, center_offset.z)
+			return
+
 	var half_x: float = terrain_size.x * 0.5
 	var half_z: float = terrain_size.y * 0.5
 
@@ -190,8 +209,9 @@ func generate_terrain() -> void:
 	# 3. Colisión física (Alto Rendimiento con HeightMapShape3D)
 	# HeightMapShape3D es extremadamente rápido de generar (evita lag de BVH)
 	# y previene tunneling al tener volumen sólido hacia abajo.
+	var shape: HeightMapShape3D = null
 	if generate_collision and _collision_shape and not Engine.is_editor_hint():
-		var shape := HeightMapShape3D.new()
+		shape = HeightMapShape3D.new()
 		shape.map_width = res_x
 		shape.map_depth = res_z
 
@@ -211,6 +231,12 @@ func generate_terrain() -> void:
 		# Alinear la escala y posición del collider con la cuadrícula procedural
 		_collision_shape.scale = Vector3(step_x, 1.0, step_z)
 		_collision_shape.position = Vector3(center_offset.x, 0.0, center_offset.z)
+
+	if not Engine.is_editor_hint() and cache_key != "":
+		var entry := {"mesh": mesh}
+		if shape:
+			entry["shape"] = shape
+		_terrain_cache[cache_key] = entry
 
 
 ## Retorna la elevación Y en cualquier coordenada del mundo (x, z)

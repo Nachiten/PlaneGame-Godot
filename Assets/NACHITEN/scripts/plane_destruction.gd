@@ -17,11 +17,16 @@ extends Node
 
 var _is_destroyed: bool = false
 var _cached_shapes: Dictionary = {}
+var _debris_physics_material: PhysicsMaterial = null
 var _explosion_vfx_scene: PackedScene = preload("res://Assets/NACHITEN/scenes/explosion_vfx.tscn")
 var _explosion_material: ShaderMaterial = preload("res://Assets/NACHITEN/shaders/explosion_material.tres")
 
 
 func _ready() -> void:
+	_debris_physics_material = PhysicsMaterial.new()
+	_debris_physics_material.bounce = 0.08
+	_debris_physics_material.friction = 0.80
+
 	# 1. Pre-calentar el shader en la GPU para eliminar el lagazo en el momento del impacto
 	_prewarm_gpu_shader()
 
@@ -69,13 +74,14 @@ func _precalculate_collision_shapes() -> void:
 	_collect_mesh_instances(model_root, all_meshes)
 
 	for mesh_node in all_meshes:
-		if mesh_node.mesh and not _cached_shapes.has(mesh_node.name):
+		var shape_key: int = mesh_node.get_instance_id()
+		if mesh_node.mesh and not _cached_shapes.has(shape_key):
 			# Usamos BoxShape3D escalado al tamaño real en mundo (los modelos .blend suelen venir en cm = 0.01)
 			var box := BoxShape3D.new()
 			var mesh_scale: Vector3 = mesh_node.global_transform.basis.get_scale().abs()
 			var aabb: AABB = mesh_node.mesh.get_aabb()
 			box.size = (aabb.size * mesh_scale).max(Vector3(0.2, 0.2, 0.2)) # Evitar que sea 0 en algún eje
-			_cached_shapes[mesh_node.name] = box
+			_cached_shapes[shape_key] = box
 
 
 ## Dispara el desmembramiento y la explosión
@@ -162,11 +168,12 @@ func _create_debris_part(mesh_node: MeshInstance3D, explosion_origin: Vector3, i
 	rb.collision_layer = 2
 	rb.collision_mask = 1
 
-	# Material físico con rebote y fricción realista (metal contra tierra)
-	var pmat := PhysicsMaterial.new()
-	pmat.bounce = 0.08
-	pmat.friction = 0.80
-	rb.physics_material_override = pmat
+	# Material físico compartido con rebote y fricción realista (metal contra tierra)
+	if not _debris_physics_material:
+		_debris_physics_material = PhysicsMaterial.new()
+		_debris_physics_material.bounce = 0.08
+		_debris_physics_material.friction = 0.80
+	rb.physics_material_override = _debris_physics_material
 	rb.linear_damp = 2.5
 	rb.angular_damp = 2.5
 	# CCD activado solo si la velocidad de impacto es alta (>25 m/s).
@@ -207,7 +214,7 @@ func _create_debris_part(mesh_node: MeshInstance3D, explosion_origin: Vector3, i
 	# Crear CollisionShape3D y ajustar su posición según la geometría
 	var col_shape := CollisionShape3D.new()
 	col_shape.name = "Collider"
-	var shape: Shape3D = _cached_shapes.get(mesh_node.name, null)
+	var shape: Shape3D = _cached_shapes.get(mesh_node.get_instance_id(), null)
 	if not shape:
 		var box := BoxShape3D.new()
 		box.size = (mesh.get_aabb().size * mesh_scale.abs()).max(Vector3(0.2, 0.2, 0.2))

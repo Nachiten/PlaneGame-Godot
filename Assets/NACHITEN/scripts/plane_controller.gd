@@ -124,15 +124,14 @@ func _ready() -> void:
 	_propeller = find_child("SM_Veh_Plane_Stunt_01_Prop", true, false) as Node3D
 	if _visual_mesh:
 		var plane_mat := preload("res://Assets/Synty/PolygonStarter/Materials/Plane/PolygonStarter_Mat_Plane_01_mat.tres")
-		for child in _visual_mesh.get_children():
-			if child is MeshInstance3D and not child.get_surface_override_material(0):
-				child.set_surface_override_material(0, plane_mat)
+		_apply_fallback_material_recursive(_visual_mesh, plane_mat)
 
-	# Desactivar colisión interna del modelo para evitar que el avión choque contra sí mismo
-	var internal_collider := find_child("MeshCollider", true, false) as CollisionObject3D
-	if internal_collider:
-		internal_collider.collision_layer = 0
-		internal_collider.collision_mask = 0
+
+func _apply_fallback_material_recursive(node: Node, plane_mat: Material) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D and not child.get_surface_override_material(0):
+			child.set_surface_override_material(0, plane_mat)
+		_apply_fallback_material_recursive(child, plane_mat)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -185,8 +184,8 @@ func _ensure_action(action_name: String, key1: Key, key2: Key = KEY_NONE) -> voi
 func _process_speed(delta: float) -> void:
 	var target_speed: float = base_speed
 
-	var is_accel: bool = Input.is_action_pressed("accelerate") or Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_SPACE)
-	var is_brake: bool = Input.is_action_pressed("brake") or Input.is_physical_key_pressed(KEY_CTRL)
+	var is_accel: bool = Input.is_action_pressed("accelerate")
+	var is_brake: bool = Input.is_action_pressed("brake")
 	var wants_boost: bool = is_accel and not is_brake
 
 	_is_boosting = false
@@ -229,9 +228,9 @@ func on_ring_passed() -> void:
 func _process_steering(delta: float) -> void:
 	# Pitch: W/Arriba = +1 (bajar nariz), S/Abajo = -1 (subir nariz)
 	var target_pitch: float = 0.0
-	if Input.is_action_pressed("pitch_down") or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+	if Input.is_action_pressed("pitch_down"):
 		target_pitch += 1.0
-	if Input.is_action_pressed("pitch_up") or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+	if Input.is_action_pressed("pitch_up"):
 		target_pitch -= 1.0
 
 	if invert_pitch:
@@ -239,9 +238,9 @@ func _process_steering(delta: float) -> void:
 
 	# Yaw: D/Der = +1 (girar derecha), A/Izq = -1 (girar izquierda)
 	var target_yaw: float = 0.0
-	if Input.is_action_pressed("yaw_right") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+	if Input.is_action_pressed("yaw_right"):
 		target_yaw += 1.0
-	if Input.is_action_pressed("yaw_left") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+	if Input.is_action_pressed("yaw_left"):
 		target_yaw -= 1.0
 
 	# Suavizado de controles

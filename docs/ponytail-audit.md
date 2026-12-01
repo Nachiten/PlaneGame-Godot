@@ -14,67 +14,17 @@ _None remaining._ All 5 must-fix items from this audit were resolved and moved t
 
 ## Should fix
 
-6. **Pressing `R` freezes the game to rebuild 439,000 static terrain triangles** (`Assets/NACHITEN/scripts/procedural_terrain.gd:L13,L97-218`, `Assets/NACHITEN/scripts/plane_controller.gd:L98-99`)
-   - **What this is:** Builds a `380 × 580` grid (`220,400` height samples, `1,316,646` unindexed vertices) and physics heightmap on the main thread when the scene loads.
-   - **Problem:** Every retry calls `reload_current_scene()`, destroying the unchanged terrain and re-running ~`1.98M` `Vector2.length()` square-root checks in GDScript (9 rings × `220,400` points).
-   - **Fix:** Reset the plane, camera, and debris in place instead of reloading the scene (or cache the built `ArrayMesh` and `HeightMapShape3D`), and compare `length_squared()` against `ring_clear_radius * ring_clear_radius` before calling `sqrt`.
-   - **If we skip it:** Startup, every `R` retry, and any new rings stall the game for seconds.
-
-7. **No automated tests for flight, terrain math, or crash physics** (`Assets/NACHITEN/scripts/`)
-   - **What this is:** The scripts holding all flight, geometry, and physics-destruction logic have no test suite.
-   - **Problem:** Risky math—terrain normals, `NaN` clamping, ring clearance, pitch clamping, and debris collider/velocity setup—can break silently when exports or scene trees change.
-   - **Fix:** Add one small headless Godot test script that checks generated mountain normals have `y > 0`, no `NaN` heights, ring clearance, and `explode()` returns the fuselage with non-negative `Y` velocity and valid colliders.
-   - **If we skip it:** Future edits to the terrain or plane model can silently break lighting or crash physics again.
-
-8. **Export packs unused Synty assets and ring uses wrong path case** (`export_presets.cfg:L9`, `Assets/NACHITEN/scenes/SM_Prop_Plane_Ring_01.tscn:L3`)
-   - **What this is:** The Windows export setup and the ring scene's mesh reference.
-   - **Problem:** `export_filter="all_resources"` bundles hundreds of unused Synty characters, weapons, demo scenes, `.bak` files, and the unused `SM_Veh_Plane_Stunt_01.fbx` into `PlaneGame.exe`. Also, `SM_Prop_Plane_Ring_01.tscn` points to lowercase `res://assets/...` while the folder is `Assets/`, which breaks path fallback in case-sensitive `.pck` packages and on Linux/macOS.
-   - **Fix:** Change `export_filter` to `"scenes"`, delete unused `SM_Veh_Plane_Stunt_01.fbx` and `unidot_asset_database.res.depren`, and fix `res://assets/` to `res://Assets/`.
-   - **If we skip it:** Exported builds carry megabytes of dead files, and ring loading is fragile outside the Windows editor.
-
-9. **Dead options and leftovers from earlier refactors** (`Assets/NACHITEN/scripts/procedural_terrain.gd:L35`, `Assets/NACHITEN/scripts/plane_controller.gd:L90-93`)
-   - **What this is:** Inspector toggles and defensive lookups left behind after earlier changes.
-   - **Problem:** `low_poly_shading` in `procedural_terrain.gd` is never read (toggling it in the Inspector does nothing), and the `MeshCollider` lookup in `plane_controller.gd` targets a collider name from an older model setup.
-   - **Fix:** Delete `low_poly_shading` (or implement indexed smooth normals when `false`) and remove the `MeshCollider` block if the `.blend` no longer ships one.
-   - **If we skip it:** Tweaking unused Inspector settings wastes time.
-
-10. **Hardcoded keys duplicate and override `InputMap` actions** (`Assets/NACHITEN/scripts/plane_controller.gd:L109-160`)
-    - **What this is:** Reads flight controls after registering actions in Godot's `InputMap`.
-    - **Problem:** `_process_speed()` and `_process_steering()` check both `Input.is_action_pressed(...)` and `Input.is_physical_key_pressed(...)` for the exact same keys, so remapping keys in Project Settings cannot stop the hardcoded keys from firing.
-    - **Fix:** Keep `_setup_input_actions()` and remove the extra `or Input.is_physical_key_pressed(...)` checks.
-    - **If we skip it:** Changing controls requires editing two places and breaks custom key remapping.
-
-11. **Fallback material assignment on plane parts is non-recursive** (`Assets/NACHITEN/scripts/plane_controller.gd:L83-87`)
-    - **What this is:** Applies `PolygonStarter_Mat_Plane_01_mat.tres` to any plane mesh part without an override material.
-    - **Problem:** `plane_controller.gd` loops over `_visual_mesh.get_children()` (direct children only), while `plane_destruction.gd:L52-56` walks the hierarchy recursively. Nested mesh parts in the 30-part `.blend` model will miss the fallback material during flight.
-    - **Fix:** Walk `_visual_mesh` recursively when applying the fallback material.
-    - **If we skip it:** Nested plane parts appear with default/untextured materials in flight.
+_None remaining._ All 6 should-fix items from this audit were resolved and moved to [Fixed (Already resolved)](#fixed-already-resolved).
 
 ---
 
 ## Nice to have
 
-12. **Shared `PhysicsMaterial` allocated 30 times per crash** (`Assets/NACHITEN/scripts/plane_destruction.gd:L166-169`)
-    - **What this is:** Creates a `PhysicsMaterial` (`bounce = 0.08`, `friction = 0.80`) for every debris `RigidBody3D`.
-    - **Problem:** `_create_debris_part()` allocates a new identical `PhysicsMaterial` for each piece (~30 allocations on the crash frame).
-    - **Fix:** Create one `_debris_physics_material` in `_ready()` and reuse it across all debris parts.
-    - **If we skip it:** Minor extra allocation on the crash frame.
-
-13. **`MeshNode.name` cache key assumes unique names across the hierarchy** (`Assets/NACHITEN/scripts/plane_destruction.gd:L72,L210`)
-    - **What this is:** Caches `BoxShape3D` collision shapes in `_cached_shapes` keyed by `mesh_node.name`.
-    - **Problem:** If two nested Blender sub-meshes share a node name, the second reuses the first part's box size.
-    - **Fix:** Key `_cached_shapes` by `mesh_node.get_instance_id()` instead of `mesh_node.name`.
-    - **If we skip it:** Duplicate sub-mesh names get wrong debris collider sizes.
-
-14. **`project.godot` still named `"Polygon_Starter"`** (`project.godot:L17`, `export_presets.cfg:L30`)
-    - **What this is:** `project.godot` sets `config/name="Polygon_Starter"`, while `export_presets.cfg` uses `"PlaneGame"`.
-    - **Problem:** Running from the editor shows `"Polygon_Starter"` in the window title.
-    - **Fix:** Update `config/name="PlaneGame"` in `project.godot`.
-    - **If we skip it:** Window title shows the asset pack name instead of the game name.
+_None remaining._ All 3 nice-to-have items from this audit were resolved and moved to [Fixed (Already resolved)](#fixed-already-resolved).
 
 ---
 
-**Verdict:** All must-fix items (**#1–#5**) and core crash/terrain bugs (**#15–#22**) are resolved; next up are the **Should fix** items (**#6–#11**), starting with avoiding full terrain rebuilds on `R` retry and adding a headless verification test.  
+**Verdict:** All audit items (**#1–#22**, including must-fix, should-fix, and nice-to-have) are resolved.  
 **Lean:** ~10 lines to delete (`low_poly_shading`, `MeshCollider`, duplicate key checks), plus unused Synty/FBX/depren cleanup.  
 **Not checked:** Binary `.blend`/`.fbx` contents (`SM_Veh_Plane_Stunt_01.blend`), third-party `Assets/Synty/PolygonStarter/` scenes/materials, and live Godot runtime execution in this pass.
 
@@ -106,6 +56,51 @@ _None remaining._ All 5 must-fix items from this audit were resolved and moved t
    - **What this is:** Scans the scene for ring nodes so the terrain carves a clear canyon around them.
    - **Problem:** Only looped over direct children of `root`, missing rings grouped inside container nodes.
    - **Fix applied:** Switched to `root.find_children("*Ring*", "Node3D", true, false)`.
+
+6. **Pressing `R` freezes the game to rebuild 439,000 static terrain triangles** (`Assets/NACHITEN/scripts/procedural_terrain.gd`) — **Fixed**
+   - **What this is:** Builds the `380 × 580` terrain mesh and `HeightMapShape3D` collider on scene load.
+   - **Problem:** `reload_current_scene()` rebuilt the unchanged terrain every retry, and `get_height_at` previously called `sqrt()` on every vertex.
+   - **Fix applied:** `d_sq < r_clear_sq` squared-distance check was already applied in `get_height_at`; added a static `_terrain_cache` in `procedural_terrain.gd` so runtime retries reuse the built `ArrayMesh` and `HeightMapShape3D`.
+
+7. **No automated tests for flight, terrain math, or crash physics** (`scripts/test_smoke.gd`) — **Fixed**
+   - **What this is:** Headless Godot smoke test suite.
+   - **Problem:** Terrain normals, `NaN` clamping, ring clearance, boost math, and `explode()` physics had no automated check.
+   - **Fix applied:** Added `scripts/test_smoke.gd` verifying terrain normals (`y > 0`), no `NaN` heights, ring clearance, terrain cache hit, `PlaneController` boost math, and `PlaneDestruction.explode()`.
+
+8. **Export packs unused Synty assets and ring uses wrong path case** (`export_presets.cfg`, `Assets/NACHITEN/scenes/SM_Prop_Plane_Ring_01.tscn`) — **Fixed**
+   - **What this is:** Windows export filter, ring mesh path case, and unused legacy files.
+   - **Problem:** `export_filter="all_resources"` bundled unused assets, unused `.fbx`/`.depren` files remained in the repo, and `SM_Prop_Plane_Ring_01.tscn` previously used `res://assets/`.
+   - **Fix applied:** `res://Assets/` in `SM_Prop_Plane_Ring_01.tscn` was already fixed; updated `export_filter="scenes"` in `export_presets.cfg` and deleted `SM_Veh_Plane_Stunt_01.fbx`, `.fbx.import`, and `unidot_asset_database.res.depren`.
+
+9. **Dead options and leftovers from earlier refactors** (`Assets/NACHITEN/scripts/procedural_terrain.gd`, `Assets/NACHITEN/scripts/plane_controller.gd`) — **Fixed**
+   - **What this is:** Unused `low_poly_shading` export and `MeshCollider` lookup.
+   - **Problem:** Dead toggle in the Inspector and obsolete collider lookup.
+   - **Fix applied:** Removed `low_poly_shading` from `procedural_terrain.gd` and the `MeshCollider` block from `plane_controller.gd`.
+
+10. **Hardcoded keys duplicate and override `InputMap` actions** (`Assets/NACHITEN/scripts/plane_controller.gd`) — **Fixed**
+    - **What this is:** Flight input polling in `_process_speed()` and `_process_steering()`.
+    - **Problem:** Duplicate `Input.is_physical_key_pressed(...)` checks prevented clean `InputMap` remapping.
+    - **Fix applied:** Removed redundant `is_physical_key_pressed` checks so controls read exclusively from `InputMap` actions.
+
+11. **Fallback material assignment on plane parts is non-recursive** (`Assets/NACHITEN/scripts/plane_controller.gd`) — **Fixed**
+    - **What this is:** Applies `PolygonStarter_Mat_Plane_01_mat.tres` to plane mesh parts without an override material.
+    - **Problem:** Direct `get_children()` loop missed nested mesh parts in the `.blend` hierarchy.
+    - **Fix applied:** Extracted recursive `_apply_fallback_material_recursive()` helper.
+
+12. **Shared `PhysicsMaterial` allocated 30 times per crash** (`Assets/NACHITEN/scripts/plane_destruction.gd`) — **Fixed**
+    - **What this is:** Shared bounce/friction `PhysicsMaterial` for debris `RigidBody3D` pieces.
+    - **Problem:** `_create_debris_part()` allocated a new `PhysicsMaterial` per piece.
+    - **Fix applied:** Created `_debris_physics_material` once in `_ready()` and reused it across all debris parts.
+
+13. **`MeshNode.name` cache key assumes unique names across the hierarchy** (`Assets/NACHITEN/scripts/plane_destruction.gd`) — **Fixed**
+    - **What this is:** Caches `BoxShape3D` collision shapes per plane mesh part.
+    - **Problem:** Keying by `mesh_node.name` could collide if two nested sub-meshes shared a name.
+    - **Fix applied:** Keyed `_cached_shapes` by `mesh_node.get_instance_id()`.
+
+14. **`project.godot` still named `"Polygon_Starter"`** (`project.godot:L17`) — **Fixed**
+    - **What this is:** Window title / application name in `project.godot`.
+    - **Problem:** Previously showed `"Polygon_Starter"` when run from the editor.
+    - **Fix applied:** Already updated to `config/name="PlaneGame"`.
 
 15. **Mountain normals point underground, breaking snow and sunlight** (`Assets/NACHITEN/scripts/procedural_terrain.gd:L146-152`, `Assets/NACHITEN/shaders/mountain_terrain.gdshader:L29-51`) — **Fixed**
     - **What this is:** Builds the surface normal for each generated mountain triangle.
