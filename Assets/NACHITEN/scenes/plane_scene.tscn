@@ -24,6 +24,17 @@ background_mode = 2
 sky = SubResource("Sky_sky01")
 tonemap_mode = 2
 ssao_enabled = true
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.66, 0.75, 0.85, 1)
+fog_sky_affect = 0.35
+fog_depth_curve = 1.2
+fog_depth_begin = 550.0
+fog_depth_end = 1550.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor_grass"]
+albedo_color = Color(0.32, 0.48, 0.26, 1)
+roughness = 0.95
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
 size = Vector2(50000, 50000)
@@ -44,7 +55,7 @@ shadow_enabled = true
 
 [node name="Floor" type="MeshInstance3D" parent="." unique_id=23099441]
 mesh = SubResource("PlaneMesh_floor")
-surface_material_override/0 = ExtResource("5_floor_mat")
+surface_material_override/0 = SubResource("StandardMaterial3D_floor_grass")
 
 [node name="StaticBody3D" type="StaticBody3D" parent="Floor" unique_id=1818997313]
 

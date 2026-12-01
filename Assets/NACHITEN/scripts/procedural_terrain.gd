@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 
 ## Generador de Terreno Procedural con Montañas
@@ -38,6 +39,8 @@ extends Node3D
 ## Material del terreno con shader de pasto, roca y nieve
 @export var terrain_material: Material = preload("res://Assets/NACHITEN/shaders/mountain_terrain_material.tres")
 
+@export_tool_button("Regenerar Terreno", "Reload") var _btn_regen := _regenerate_in_editor
+
 var _noise: FastNoiseLite = null
 var _mesh_instance: MeshInstance3D = null
 var _static_body: StaticBody3D = null
@@ -46,6 +49,13 @@ var _ring_positions: Array[Vector3] = []
 
 
 func _ready() -> void:
+	_setup_nodes()
+	_init_noise()
+	_collect_ring_positions()
+	generate_terrain()
+
+
+func _regenerate_in_editor() -> void:
 	_setup_nodes()
 	_init_noise()
 	_collect_ring_positions()
@@ -85,7 +95,12 @@ func _init_noise() -> void:
 
 func _collect_ring_positions() -> void:
 	_ring_positions.clear()
-	var root := get_tree().current_scene if get_tree() else get_parent()
+	var root: Node = get_parent()
+	if get_tree():
+		if Engine.is_editor_hint() and get_tree().edited_scene_root:
+			root = get_tree().edited_scene_root
+		elif not Engine.is_editor_hint() and get_tree().current_scene:
+			root = get_tree().current_scene
 	if not root:
 		return
 	var ring_nodes: Array[Node3D] = []
@@ -175,7 +190,7 @@ func generate_terrain() -> void:
 	# 3. Colisión física (Alto Rendimiento con HeightMapShape3D)
 	# HeightMapShape3D es extremadamente rápido de generar (evita lag de BVH)
 	# y previene tunneling al tener volumen sólido hacia abajo.
-	if generate_collision and _collision_shape:
+	if generate_collision and _collision_shape and not Engine.is_editor_hint():
 		var shape := HeightMapShape3D.new()
 		shape.map_width = res_x
 		shape.map_depth = res_z
@@ -251,5 +266,17 @@ func get_height_at(world_x: float, world_z: float) -> float:
 					var path_y: float = lerpf(a.y, b.y, t)
 					var max_allowed: float = maxf(0.0, path_y - 14.0)
 					h = minf(h, lerpf(max_allowed, h, ring_factor))
+
+	# 3. Suavizar los bordes exteriores del terreno hacia Y=0 para evitar cortes bruscos
+	const EDGE_FADE := 180.0
+	var half_w: float = terrain_size.x * 0.5
+	var half_d: float = terrain_size.y * 0.5
+	var edge_dist_x: float = half_w - absf(world_x - center_offset.x)
+	var edge_dist_z: float = half_d - absf(world_z - center_offset.z)
+	var min_edge_dist: float = minf(edge_dist_x, edge_dist_z)
+	if min_edge_dist < EDGE_FADE:
+		var edge_t: float = clampf(min_edge_dist / EDGE_FADE, 0.0, 1.0)
+		edge_t = edge_t * edge_t * (3.0 - 2.0 * edge_t)
+		h *= edge_t
 
 	return h

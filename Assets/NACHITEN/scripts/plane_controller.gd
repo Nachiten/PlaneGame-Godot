@@ -64,6 +64,18 @@ signal crashed
 ## Mostrar caja de controles arriba a la derecha (F4)
 @export var show_controls_hud: bool = true
 
+# -- Límites del Mapa --
+@export_group("Límites del Mapa")
+## Activar advertencia y destrucción al salir de los límites del terreno
+@export var enforce_map_bounds: bool = true
+## Coordenadas mínimas permitidas (X, Y, Z)
+@export var bounds_min: Vector3 = Vector3(-850.0, -50.0, -350.0)
+## Coordenadas máximas permitidas (X, Y, Z)
+@export var bounds_max: Vector3 = Vector3(1350.0, 600.0, 3750.0)
+## Distancia al borde donde aparece la advertencia
+@export var bounds_warning_margin: float = 160.0
+@export_group("")
+
 # -- Referencias internas --
 var _visual_mesh: Node3D = null
 var _propeller: Node3D = null
@@ -74,6 +86,7 @@ var _boost_hud_layer: CanvasLayer = null
 var _boost_bar: ProgressBar = null
 var _boost_fill_style: StyleBoxFlat = null
 var _boost_label: Label = null
+var _bounds_warning_label: Label = null
 var _destruction: PlaneDestruction = null
 var _engine_player: AudioStreamPlayer = null
 
@@ -141,6 +154,7 @@ func _physics_process(delta: float) -> void:
 	_process_speed(delta)
 	_process_steering(delta)
 	_process_movement(delta)
+	_check_map_bounds()
 	_process_visuals(delta)
 	_update_engine_audio(delta)
 	_update_boost_hud()
@@ -505,6 +519,44 @@ func _setup_boost_hud() -> void:
 	hbox.add_child(_boost_bar)
 	container.add_child(hbox)
 	_boost_hud_layer.add_child(container)
+
+	_bounds_warning_label = Label.new()
+	_bounds_warning_label.name = "BoundsWarningLabel"
+	_bounds_warning_label.text = "¡VOLVÉ AL CAÑÓN! LÍMITE DEL MAPA"
+	_bounds_warning_label.visible = false
+	_bounds_warning_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_bounds_warning_label.position = Vector2(-200, 96)
+	_bounds_warning_label.custom_minimum_size = Vector2(400, 32)
+	_bounds_warning_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bounds_warning_label.add_theme_font_size_override("font_size", 20)
+	_bounds_warning_label.add_theme_color_override("font_color", Color(1.0, 0.28, 0.2))
+	_bounds_warning_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	_bounds_warning_label.add_theme_constant_override("outline_size", 4)
+	_boost_hud_layer.add_child(_bounds_warning_label)
+
+
+func _check_map_bounds() -> void:
+	if not enforce_map_bounds or _is_destroyed:
+		return
+	var p: Vector3 = global_position
+	var out_of_bounds: bool = (
+		p.x < bounds_min.x or p.x > bounds_max.x
+		or p.y < bounds_min.y or p.y > bounds_max.y
+		or p.z < bounds_min.z or p.z > bounds_max.z
+	)
+	if out_of_bounds:
+		if _bounds_warning_label:
+			_bounds_warning_label.visible = false
+		_on_crash(p, velocity)
+		return
+
+	var dist_to_edge: float = minf(
+		minf(p.x - bounds_min.x, bounds_max.x - p.x),
+		minf(p.z - bounds_min.z, bounds_max.z - p.z)
+	)
+	dist_to_edge = minf(dist_to_edge, bounds_max.y - p.y)
+	if _bounds_warning_label:
+		_bounds_warning_label.visible = dist_to_edge < bounds_warning_margin
 
 
 func _update_boost_hud() -> void:
