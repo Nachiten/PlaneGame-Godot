@@ -45,7 +45,9 @@ var _crash_impact_pos: Vector3 = Vector3.ZERO
 func _ready() -> void:
 	# Si no se asignó en inspector, buscar PlayerPlane automáticamente
 	if not target:
-		target = get_tree().current_scene.find_child("PlayerPlane", true, false) as Node3D
+		var root := get_tree().current_scene if get_tree().current_scene else get_parent()
+		if root:
+			target = root.find_child("PlayerPlane", true, false) as Node3D
 
 	# Posicionar inmediatamente la cámara en el primer frame para evitar salto inicial
 	if target:

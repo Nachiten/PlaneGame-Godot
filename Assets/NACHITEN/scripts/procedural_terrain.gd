@@ -88,9 +88,8 @@ func _collect_ring_positions() -> void:
 	var root := get_tree().current_scene if get_tree() else get_parent()
 	if not root:
 		return
-	for child in root.get_children():
-		if "Ring" in child.name and child is Node3D:
-			_ring_positions.append(child.global_position)
+	for node in root.find_children("*Ring*", "Node3D", true, false):
+		_ring_positions.append((node as Node3D).global_position)
 
 
 ## Genera la malla procedural de montañas y la colisión de alto rendimiento
@@ -195,7 +194,7 @@ func generate_terrain() -> void:
 ## Retorna la elevación Y en cualquier coordenada del mundo (x, z)
 func get_height_at(world_x: float, world_z: float) -> float:
 	var n: float = _noise.get_noise_2d(world_x, world_z) # [-1.0, 1.0]
-	var norm: float = (n + 1.0) * 0.5                   # [0.0, 1.0]
+	var norm: float = clampf((n + 1.0) * 0.5, 0.0, 1.0) # [0.0, 1.0]
 	var h: float = pow(norm, 1.4) * max_height
 
 	# 1. Proteger zona de despegue (spawn del avión en 0, 0)

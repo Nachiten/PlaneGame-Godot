@@ -39,11 +39,6 @@ extends CharacterBody3D
 ## Velocidad de giro de la hélice (grados/seg)
 @export var propeller_spin_speed: float = 1800.0
 
-# -- Crash & Explosion --
-@export_group("Crash & Explosion")
-## Velocidad de la animación de explosión (1.0 = normal, 0.2 = cámara lenta épica, 2.0 = rápida)
-@export_range(0.05, 5.0, 0.05) var explosion_speed: float = 1.0
-
 # -- Debug --
 @export_group("Debug")
 ## Mostrar texto de telemetría / debug en pantalla
@@ -75,7 +70,6 @@ func _ready() -> void:
 		_destruction = PlaneDestruction.new()
 		_destruction.name = "PlaneDestruction"
 		add_child(_destruction)
-	_destruction.explosion_speed = explosion_speed
 
 	# Buscar nodo visual y hélice
 	_visual_mesh = find_child("SM_Veh_Plane_Stunt_01", true, false) as Node3D
@@ -138,7 +132,7 @@ func _process_speed(delta: float) -> void:
 	elif is_brake and not is_accel:
 		target_speed = min_speed
 
-	_current_speed = lerp(_current_speed, target_speed, speed_lerp * delta)
+	_current_speed = lerp(_current_speed, target_speed, 1.0 - exp(-speed_lerp * delta))
 
 
 func _process_steering(delta: float) -> void:
@@ -160,8 +154,8 @@ func _process_steering(delta: float) -> void:
 		target_yaw -= 1.0
 
 	# Suavizado de controles
-	_smooth_pitch = lerp(_smooth_pitch, target_pitch, rotation_lerp * delta)
-	_smooth_yaw = lerp(_smooth_yaw, target_yaw, rotation_lerp * delta)
+	_smooth_pitch = lerp(_smooth_pitch, target_pitch, 1.0 - exp(-rotation_lerp * delta))
+	_smooth_yaw = lerp(_smooth_yaw, target_yaw, 1.0 - exp(-rotation_lerp * delta))
 
 	# 1. Cabeceo local (Pitch)
 	var pitch_amount: float = _smooth_pitch * deg_to_rad(pitch_speed) * delta
@@ -220,7 +214,6 @@ func _on_crash(contact_point: Vector3, impact_vel: Vector3) -> void:
 	# Ejecutar desmembramiento físico y shader de explosión
 	var fuselage_debris: RigidBody3D = null
 	if _destruction:
-		_destruction.explosion_speed = explosion_speed
 		fuselage_debris = _destruction.explode(self, impact_vel, contact_point)
 
 	# Notificar a la cámara suave para que siga los restos en tercera persona
@@ -293,7 +286,7 @@ func _process_visuals(delta: float) -> void:
 	# Inclinación visual de las alas (banking) al virar
 	if _visual_mesh:
 		var target_bank: float = _smooth_yaw * deg_to_rad(max_bank_angle)
-		_current_bank = lerp(_current_bank, target_bank, bank_lerp * delta)
+		_current_bank = lerp(_current_bank, target_bank, 1.0 - exp(-bank_lerp * delta))
 		_visual_mesh.rotation.z = _current_bank
 
 
