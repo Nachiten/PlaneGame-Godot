@@ -68,7 +68,15 @@ func _ready() -> void:
 		tween.tween_property(shockwave, "scale", Vector3(12.0, 0.1, 12.0), shock_time).set_trans(Tween.TRANS_CIRC).set_ease(Tween.EASE_OUT)
 		tween.tween_property(shockwave, "transparency", 1.0, shock_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
-	# Auto-eliminarse al terminar
+	# Auto-eliminarse al terminar (esperando también a que terminen las partículas)
+	var max_particle_life: float = 0.0
+	if sparks:
+		max_particle_life = maxf(max_particle_life, sparks.lifetime)
+	if smoke_debris:
+		max_particle_life = maxf(max_particle_life, smoke_debris.lifetime)
+	var extra_wait: float = maxf(0.0, (max_particle_life - duration) / effective_speed)
+	if extra_wait > 0.0:
+		tween.chain().tween_interval(extra_wait)
 	tween.chain().tween_callback(queue_free)
 
 

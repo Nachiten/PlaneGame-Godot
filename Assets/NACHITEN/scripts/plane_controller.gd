@@ -229,13 +229,15 @@ func _on_crash(contact_point: Vector3, impact_vel: Vector3) -> void:
 
 func _show_crash_hud() -> void:
 	if not _debug_hud_layer:
-		return
+		_debug_hud_layer = CanvasLayer.new()
+		_debug_hud_layer.name = "CrashHUD"
+		add_child(_debug_hud_layer)
 
 	# Panel central de Game Over
 	var panel := PanelContainer.new()
 	panel.name = "CrashBanner"
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.position = Vector2(-180, -70)
+	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	panel.position = Vector2(-180, 24)
 	panel.custom_minimum_size = Vector2(360, 140)
 
 	var style := StyleBoxFlat.new()
@@ -253,21 +255,21 @@ func _show_crash_hud() -> void:
 	vbox.add_theme_constant_override("separation", 8)
 
 	var title := Label.new()
-	title.text = "¡IMPACTO!"
+	title.text = "¡TE LA PUSISTE!"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color(1.0, 0.3, 0.15))
 	vbox.add_child(title)
 
 	var desc := Label.new()
-	desc.text = "El avión ha quedado completamente destruido."
+	desc.text = "El avión quedó hecho pelota."
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.add_theme_font_size_override("font_size", 14)
 	desc.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
 	vbox.add_child(desc)
 
 	var hint := Label.new()
-	hint.text = "Presiona [ R ] para reintentar el vuelo"
+	hint.text = "Tocá [ R ] para volver a volar"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 16)
 	hint.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))

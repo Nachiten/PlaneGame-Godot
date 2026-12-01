@@ -5,8 +5,6 @@ extends Node
 ## Separa cada parte del modelo (fuselaje, flaps, hélice, ruedas, cristal, etc.)
 ## convirtiéndolas en RigidBody3D individuales con impulsos explosivos y giro realista.
 
-signal plane_destroyed(debris_root: Node3D, fuselage_rb: RigidBody3D)
-
 ## Velocidad de reproducción de la explosión (1.0 = normal, 0.2 = cámara lenta épica, 3.0 = rápida)
 @export_range(0.05, 5.0, 0.05) var explosion_speed: float = 1.0
 
@@ -16,12 +14,6 @@ signal plane_destroyed(debris_root: Node3D, fuselage_rb: RigidBody3D)
 @export var debris_max_linear_speed: float = 20.0
 @export var angular_speed_max: float = 12.0
 @export var upward_bias: float = 0.3
-@export var debris_lifetime: float = 15.0
-
-## Tiempo (en segundos) durante el cual los escombros NO colisionan entre sí al explotar.
-## Esto evita el empuje violento por superposición de piezas contiguas recién cortadas.
-## Tras este tiempo, la colisión mutua se activa para que rueden y se apilen con normalidad.
-@export var debris_mutual_collision_delay: float = 1.0
 
 var _is_destroyed: bool = false
 var _cached_shapes: Dictionary = {}
@@ -52,6 +44,8 @@ func _prewarm_gpu_shader() -> void:
 	dummy.extra_cull_margin = 1000.0
 	dummy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dummy)
+	# Liberar tras compilar el shader para no ejecutarlo cada frame
+	get_tree().create_timer(0.1).timeout.connect(dummy.queue_free)
 
 
 ## Recorre recursivamente un árbol de nodos para extraer todos los MeshInstance3D
@@ -76,11 +70,11 @@ func _precalculate_collision_shapes() -> void:
 
 	for mesh_node in all_meshes:
 		if mesh_node.mesh and not _cached_shapes.has(mesh_node.name):
-			# Usamos BoxShape3D. Los cascos convexos de mallas cortadas pueden ser "planos" (2D)
-			# o degenerados, lo cual congela el motor de físicas de Godot instantáneamente al chocar.
+			# Usamos BoxShape3D escalado al tamaño real en mundo (los modelos .blend suelen venir en cm = 0.01)
 			var box := BoxShape3D.new()
+			var mesh_scale: Vector3 = mesh_node.global_transform.basis.get_scale().abs()
 			var aabb: AABB = mesh_node.mesh.get_aabb()
-			box.size = aabb.size.max(Vector3(0.2, 0.2, 0.2)) # Evitar que sea 0 en algún eje
+			box.size = (aabb.size * mesh_scale).max(Vector3(0.2, 0.2, 0.2)) # Evitar que sea 0 en algún eje
 			_cached_shapes[mesh_node.name] = box
 
 
@@ -108,11 +102,6 @@ func explode(plane_body: CharacterBody3D, impact_velocity: Vector3, contact_poin
 	if main_col:
 		main_col.set_deferred("disabled", true)
 
-	# ── FIX: Elevar el origen de spawn de escombros ligeramente sobre el punto de contacto.
-	# Si el avión impacta en picado, contact_point puede estar dentro o debajo de la superficie
-	# del HeightMapShape3D. Los escombros que nazcan enterrados recibirán depenetración hacia abajo.
-	var safe_spawn_origin: Vector3 = contact_point + Vector3.UP * 1.5
-
 	# 1. Instanciar el efecto de explosión aplicando la velocidad configurada
 	if _explosion_vfx_scene:
 		var vfx: Node3D = _explosion_vfx_scene.instantiate() as Node3D
@@ -124,6 +113,7 @@ func explode(plane_body: CharacterBody3D, impact_velocity: Vector3, contact_poin
 	# 2. Contenedor de escombros en el mundo
 	var debris_container := Node3D.new()
 	debris_container.name = "PlaneCrashDebris"
+	debris_container.top_level = true
 	world_root.add_child(debris_container)
 
 	# 3. Buscar el modelo visual del avión
@@ -137,41 +127,19 @@ func explode(plane_body: CharacterBody3D, impact_velocity: Vector3, contact_poin
 	_collect_mesh_instances(model_root, mesh_nodes)
 
 	var main_fuselage_rb: RigidBody3D = null
-	var spawned_rbs: Array[RigidBody3D] = []
 
 	# 4. Convertir cada pieza en un RigidBody3D independiente
 	for mesh_node in mesh_nodes:
-		var rb := _create_debris_part(mesh_node, safe_spawn_origin, impact_velocity)
+		var rb := _create_debris_part(mesh_node, contact_point, impact_velocity)
 		if rb:
 			debris_container.add_child(rb)
-			spawned_rbs.append(rb)
-			if "sm_veh_plane_stunt_01" in mesh_node.name.to_lower() or "fuselage" in mesh_node.name.to_lower() or main_fuselage_rb == null:
+			var part_lower := mesh_node.name.to_lower()
+			if part_lower == "sm_veh_plane_stunt_01" or "fuselage" in part_lower or main_fuselage_rb == null:
 				main_fuselage_rb = rb
-
-	# (Eliminado: Activación diferida de colisión mutua)
-	# Decidimos que los escombros nunca colisionarán entre sí. Si activamos la capa 2 (entre escombros) 
-	# cuando están todos apilados en el suelo, el motor de físicas colapsa intentando separar
-	# 50 cascos convexos superpuestos, lo que traba el juego y catapulta las piezas.
 
 	# 5. Ocultar el modelo original
 	model_root.visible = false
 
-	# 6. Limpieza diferida de los escombros tras unos segundos
-	if debris_lifetime > 0.0:
-		var tree := plane_body.get_tree()
-		if tree:
-			var timer := tree.create_timer(debris_lifetime)
-			timer.timeout.connect(func():
-				if is_instance_valid(debris_container):
-					# Desvanecer suavemente antes de borrar
-					var tween := debris_container.create_tween()
-					for child in debris_container.get_children():
-						if child is RigidBody3D:
-							tween.tween_property(child, "scale", Vector3.ZERO, 1.2).set_trans(Tween.TRANS_QUAD)
-					tween.chain().tween_callback(debris_container.queue_free)
-			)
-
-	plane_destroyed.emit(debris_container, main_fuselage_rb)
 	return main_fuselage_rb
 
 
@@ -183,14 +151,16 @@ func _create_debris_part(mesh_node: MeshInstance3D, explosion_origin: Vector3, i
 
 	var rb := RigidBody3D.new()
 	rb.name = "Debris_" + mesh_node.name
-	rb.global_transform = mesh_node.global_transform
+	# RigidBody3D descarta la escala de su transform; la aplicamos a Visual y al collider.
+	# También elevamos 1.5m sobre el impacto para no nacer enterrado en el HeightMapShape3D.
+	var mesh_tf: Transform3D = mesh_node.global_transform
+	var mesh_scale: Vector3 = mesh_tf.basis.get_scale()
+	var spawn_tf := Transform3D(mesh_tf.basis.orthonormalized(), mesh_tf.origin + Vector3.UP * 1.5)
+	rb.transform = spawn_tf
 
-	# Capa de colisión: el escombro reside en la Capa 2 (Escombros)
-	# Inicialmente solo detecta la Capa 1 (suelo y terreno) para no repelerse violentamente con piezas contiguas
+	# Capa de colisión: los escombros residen en Capa 2 y solo colisionan con Capa 1 (suelo y terreno)
 	rb.collision_layer = 2
 	rb.collision_mask = 1
-	if debris_mutual_collision_delay <= 0.0:
-		rb.set_collision_mask_value(2, true)
 
 	# Material físico con rebote y fricción realista (metal contra tierra)
 	var pmat := PhysicsMaterial.new()
@@ -225,6 +195,7 @@ func _create_debris_part(mesh_node: MeshInstance3D, explosion_origin: Vector3, i
 	var visual := MeshInstance3D.new()
 	visual.name = "Visual"
 	visual.mesh = mesh
+	visual.scale = mesh_scale
 	visual.cast_shadow = mesh_node.cast_shadow
 	# Copiar materiales de superficie
 	for s in range(mesh_node.get_surface_override_material_count()):
@@ -237,9 +208,13 @@ func _create_debris_part(mesh_node: MeshInstance3D, explosion_origin: Vector3, i
 	var col_shape := CollisionShape3D.new()
 	col_shape.name = "Collider"
 	var shape: Shape3D = _cached_shapes.get(mesh_node.name, null)
+	if not shape:
+		var box := BoxShape3D.new()
+		box.size = (mesh.get_aabb().size * mesh_scale.abs()).max(Vector3(0.2, 0.2, 0.2))
+		shape = box
 
 	if shape is BoxShape3D:
-		col_shape.position = mesh.get_aabb().get_center()
+		col_shape.position = mesh.get_aabb().get_center() * mesh_scale
 		
 		# A prueba de balas: Sobrescribir el centro de masa de Godot
 		# Si en Blender el Origin estaba lejos de la geometría, esto obliga a Godot 
@@ -251,7 +226,7 @@ func _create_debris_part(mesh_node: MeshInstance3D, explosion_origin: Vector3, i
 	rb.add_child(col_shape)
 
 	# --- Vector de Impulso Explosivo ---
-	var part_pos: Vector3 = mesh_node.global_position
+	var part_pos: Vector3 = spawn_tf.origin
 	var outward_dir: Vector3 = (part_pos - explosion_origin)
 	if outward_dir.length_squared() < 0.05:
 		outward_dir = Vector3(randf_range(-1.0, 1.0), randf_range(0.2, 1.0), randf_range(-1.0, 1.0))

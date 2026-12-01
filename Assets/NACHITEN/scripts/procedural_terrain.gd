@@ -143,13 +143,13 @@ func generate_terrain() -> void:
 			var p11 := Vector3(x1, row1[i + 1], z1)
 
 			# Triángulo 1 (p00, p10, p11)
-			var n1: Vector3 = (p10 - p00).cross(p11 - p00).normalized()
+			var n1: Vector3 = (p11 - p00).cross(p10 - p00).normalized()
 			verts[idx] = p00; normals[idx] = n1; idx += 1
 			verts[idx] = p10; normals[idx] = n1; idx += 1
 			verts[idx] = p11; normals[idx] = n1; idx += 1
 
 			# Triángulo 2 (p00, p11, p01)
-			var n2: Vector3 = (p11 - p00).cross(p01 - p00).normalized()
+			var n2: Vector3 = (p01 - p00).cross(p11 - p00).normalized()
 			verts[idx] = p00; normals[idx] = n2; idx += 1
 			verts[idx] = p11; normals[idx] = n2; idx += 1
 			verts[idx] = p01; normals[idx] = n2; idx += 1

@@ -102,11 +102,6 @@ func _process_crash_camera(delta: float) -> void:
 		# Seguimiento rápido del escombro para no quedarse atrás cuando sale disparado
 		var target_pos: Vector3 = target.global_position
 		_last_focus_pos = _last_focus_pos.lerp(target_pos, 1.0 - exp(-8.0 * delta))
-		# Actualizar dinámicamente la dirección de alejamiento basada en el movimiento real
-		var drift := target_pos - _crash_impact_pos
-		drift.y = 0.0
-		if drift.length_squared() > 1.0:
-			_crash_away_dir = drift.normalized()
 
 	# La cámara se posiciona sobre el punto de impacto original para una vista panoramica estable
 	var cam_anchor: Vector3 = _crash_impact_pos

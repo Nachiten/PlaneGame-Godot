@@ -56,55 +56,46 @@ script = ExtResource("7_terrain")
 [node name="SM_Prop_Plane_Ring_01" parent="." unique_id=270654151 instance=ExtResource("1_lmd21")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 30, 35.326992)
 cast_shadow = 0
-skeleton = NodePath("../../Demo_Objects")
 surface_material_override/0 = ExtResource("2_usdmi")
 
 [node name="SM_Prop_Plane_Ring_02" parent="." unique_id=1633356892 instance=ExtResource("1_lmd21")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 30, 89.067)
 cast_shadow = 0
-skeleton = NodePath("../../Demo_Objects")
 surface_material_override/0 = ExtResource("2_usdmi")
 
 [node name="SM_Prop_Plane_Ring_03" parent="." unique_id=878407303 instance=ExtResource("1_lmd21")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 30, 136.3507)
 cast_shadow = 0
-skeleton = NodePath("../../Demo_Objects")
 surface_material_override/0 = ExtResource("2_usdmi")
 
 [node name="SM_Prop_Plane_Ring_04" parent="." unique_id=175215500 instance=ExtResource("1_lmd21")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 30, 177.45763)
 cast_shadow = 0
-skeleton = NodePath("../../Demo_Objects")
 surface_material_override/0 = ExtResource("2_usdmi")
 
 [node name="SM_Prop_Plane_Ring_05" parent="." unique_id=390740293 instance=ExtResource("1_lmd21")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 30, 3595.1335)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 30, 217.3)
 cast_shadow = 0
-skeleton = NodePath("../../Demo_Objects")
 surface_material_override/0 = ExtResource("2_usdmi")
 
 [node name="SM_Prop_Plane_Ring_06" parent="." unique_id=988048505 instance=ExtResource("1_lmd21")]
 transform = Transform3D(0.87106717, 0, 0.49116394, 0, 1, 0, -0.49116394, 0, 0.87106717, 29.479073, 30, 257.17822)
 cast_shadow = 0
-skeleton = NodePath("../../Demo_Objects")
 surface_material_override/0 = ExtResource("2_usdmi")
 
 [node name="SM_Prop_Plane_Ring_07" parent="." unique_id=1350134309 instance=ExtResource("1_lmd21")]
 transform = Transform3D(0.7654984, 0, 0.6434377, 0, 1, 0, -0.6434377, 0, 0.7654984, 110.82211, 30, 366.08838)
 cast_shadow = 0
-skeleton = NodePath("../../Demo_Objects")
 surface_material_override/0 = ExtResource("2_usdmi")
 
 [node name="SM_Prop_Plane_Ring_08" parent="." unique_id=529928431 instance=ExtResource("1_lmd21")]
 transform = Transform3D(0.6674801, 0, 0.74462765, 0, 1, 0, -0.74462765, 0, 0.6674801, 306.91867, 30, 565.5968)
 cast_shadow = 0
-skeleton = NodePath("../../Demo_Objects")
 surface_material_override/0 = ExtResource("2_usdmi")
 
 [node name="SM_Prop_Plane_Ring_09" parent="." unique_id=427719723 instance=ExtResource("1_lmd21")]
 transform = Transform3D(0.4013261, 0, 0.9159352, 0, 1, 0, -0.9159352, 0, 0.4013261, 547.1986, 30, 757.3587)
 cast_shadow = 0
-skeleton = NodePath("../../Demo_Objects")
 surface_material_override/0 = ExtResource("2_usdmi")
 
 [node name="PlayerPlane" type="CharacterBody3D" parent="." unique_id=988613104]
