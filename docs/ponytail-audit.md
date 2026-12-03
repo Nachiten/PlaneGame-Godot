@@ -1,143 +1,77 @@
-# Ponytail Audit Report
+# Auditoría Ponytail — PlaneGame
 
-**Date:** 2026-11-30  
-**What this repo does:** A 3D arcade flight prototype built in Godot 4.7 (Forward Plus). The player flies a stunt plane through floating rings over procedural mountains and breaks into 30 physics debris pieces with a fireball shader on crash.  
-**Assumed load:** One player running the desktop game locally at 60 FPS (one plane, one terrain generated at scene load).
+**Qué hace este repo:** Es un juego 3D arcade de avión en Godot 4.7 para Windows donde el jugador vuela por un terreno montañoso procedural y atraviesa un circuito contrarreloj de 20 aros. Incluye físicas de vuelo, barra de boost, cámara suave, explosión con desmembramiento de piezas y un script Python para empaquetar releases. **Carga asumida:** 1 jugador local en PC de escritorio (offline, un solo proceso).
 
 ---
 
 ## Must fix
 
-_None remaining._ All 5 must-fix items from this audit were resolved and moved to [Fixed (Already resolved)](#fixed-already-resolved).
+1. **Mantener `[R]` reinicia la escena en bucle** (`Assets/NACHITEN/scripts/ring_circuit_manager.gd:L93-96`)
+   - **Qué es:** El gestor del circuito escucha la tecla `R` en `_process()` para reiniciar la partida.
+   - **Problema:** Usa `Input.is_physical_key_pressed(KEY_R)` en cada frame sin filtrar repeticiones ni esperar a que se suelte. Si el jugador mantiene `R` más de un frame (algo normal a 60+ FPS), encola múltiples recargas y vuelve a reiniciar en el primer frame de la escena nueva.
+   - **Fix:** Mover la detección a `_unhandled_input(event)` y verificar `event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R`.
+   - **Si se omite:** Apretar `R` normal o brevemente puede disparar doble recarga o un bucle de reinicios hasta soltar la tecla.
+
+2. **El generador de terreno trata el contenedor `Rings` (en 0,0,0) como si fuera un aro** (`Assets/NACHITEN/scripts/procedural_terrain.gd:L106-114`)
+   - **Qué es:** Al iniciar, `ProceduralTerrain` busca todos los aros para excavar un cañón despejado a lo largo del recorrido.
+   - **Problema:** `root.find_children("*Ring*", "Node3D", true, false)` también captura el nodo padre `Rings` (que está en `(0, 0, 0)`) y cualquier nodo futuro que contenga `"Ring"` en su nombre. Como `'R' < 'S'`, ordena `Rings` como índice 0 antes de `SM_Prop_Plane_Ring_01`.
+   - **Fix:** Buscar el contenedor `Rings` y tomar sus hijos (igual que `RingCircuitManager`), o filtrar con `if node is RingCheckpoint:`.
+   - **Si se omite:** Si se mueve el contenedor `Rings` o se agrega cualquier nodo con `"Ring"` en el nombre (como efectos o spawners), el terreno excavará cañones falsos hacia esas coordenadas.
+
+3. **El cartel de choque tapa la barra superior de tiempo y aros** (`Assets/NACHITEN/scripts/plane_controller.gd:L340-344`, `Assets/NACHITEN/scripts/ring_circuit_manager.gd:L309-313`)
+   - **Qué es:** Al chocar el avión, `_show_crash_hud()` muestra el cartel `"¡TE LA PUSISTE!"` arriba en el centro.
+   - **Problema:** `TopBar` ocupa `Y = 12..56`, pero `CrashBanner` se posiciona en `Y = 24..164` (`PRESET_CENTER_TOP`), dibujándose justo encima del contador de aros y tiempo. (`CircuitEndBanner` sí usa `Y = 84` para evitarlo.)
+   - **Fix:** Cambiar `panel.position = Vector2(-180, 84)` en `_show_crash_hud()`. Una línea.
+   - **Si se omite:** Al estrellarse, el jugador no puede leer cuántos aros le faltaban ni cuánto tiempo llevaba.
+
+4. **El límite de cabeceo puede trabar el avión mirando verticalmente** (`Assets/NACHITEN/scripts/plane_controller.gd:L251-271`)
+   - **Qué es:** `_process_steering()` limita el cabeceo a `max_pitch_angle` (80°) y luego nivela las alas con el horizonte.
+   - **Problema:** Si una caída fuerte de FPS empuja `fwd` a quedar vertical (`fwd.x == 0` y `fwd.z == 0`), `Vector2(fwd.x, fwd.z).normalized()` devuelve `(0, 0)` y `fwd` queda `(0, ±1, 0)`. En la línea 268 `absf(forward.y) < 0.999` da falso, saltándose el auto-leveling y dejando el avión clavado en vertical.
+   - **Fix:** Si `Vector2(fwd.x, fwd.z).length_squared() < 0.0001`, usar la dirección horizontal previa del avión (o `Vector2(0, 1)`) antes de escalar por `horiz_len`.
+   - **Si se omite:** Un tirón de framerate mientras se pica fuerte puede bloquear la orientación del avión.
 
 ---
 
 ## Should fix
 
-_None remaining._ All 6 should-fix items from this audit were resolved and moved to [Fixed (Already resolved)](#fixed-already-resolved).
+5. **Faltan pruebas de fin de circuito, fuera de límites y cámara de choque** (`scripts/test_smoke.gd:L64-84`)
+   - **Qué es:** El smoke test headless valida terreno, aros, boost básico y `explode()`.
+   - **Problema:** No prueba completar los 20 aros (`WON`), quedarse sin tiempo (`LOST_TIME`), guardar/cargar récord en `ConfigFile`, ni disparar choque por límites del mapa (`_check_map_bounds()`) ni `SmoothCamera.on_target_destroyed()`. Además, el test sale con `WARNING: 2 ObjectDB instances were leaked at exit` porque llama a `quit(0)` en el mismo frame de `queue_free()`.
+   - **Fix:** Agregar 2-3 aserciones en `test_smoke.gd` para el último aro, expiración de tiempo y límites del mapa, y esperar un frame tras `queue_free()` antes de `quit(0)`.
+   - **Si se omite:** Regresiones en la pantalla de victoria/derrota o en los límites del mapa pasan sin detectarse hasta probar jugando a mano.
+
+6. **Generación inicial del terreno hace ~4.4M iteraciones y 580 arrays pequeños** (`Assets/NACHITEN/scripts/procedural_terrain.gd:L148-157, L271-294`)
+   - **Qué es:** `generate_terrain()` precalcula una grilla de `380 x 580` (220,400 puntos) evaluando `get_height_at()` en cada vértice.
+   - **Problema:** En el primer arranque (antes de poblar `_terrain_cache`), cada punto recorre hasta 19 segmentos de aros y `heights` aloca 580 `PackedFloat32Array` separados.
+   - **Fix:** Usar un único `PackedFloat32Array` plano de tamaño `res_x * res_z` (que además sirve directo para `HeightMapShape3D.map_data` sin copiarlo de nuevo en las líneas 218-226).
+   - **Si se omite:** El primer arranque de la escena tarda más de lo necesario en CPU y hace alocaciones evitables.
+
+7. **Rama duplicada para 1 aro vs N aros en `get_height_at()`** (`Assets/NACHITEN/scripts/procedural_terrain.gd:L260-294`)
+   - **Qué es:** El cálculo de suavizado cúbico del cañón alrededor de los aros.
+   - **Problema:** Los bloques `if count == 1:` y `else:` duplican la misma fórmula de `ring_factor`, `max_allowed` y `lerpf`.
+   - **Fix:** Tratar 1 solo aro como un segmento degenerado `(p0, p0)` en el mismo bucle o extraer un helper local. Ahorra ~10 líneas.
+   - **Si se omite:** Cualquier ajuste futuro al radio o despeje (`rp.y - 14.0`) hay que hacerlo en dos lugares.
+
+8. **Propiedad `bounds_min.y = -50.0` muerta en `PlaneController`** (`Assets/NACHITEN/scripts/plane_controller.gd:L72, L552-558`)
+   - **Qué es:** Límite inferior del mapa exportado en el inspector.
+   - **Problema:** Nunca puede alcanzarse porque `_process_movement()` (`L287`) destruye el avión en `global_position.y <= 0.4`, y `_check_map_bounds()` ni siquiera la incluye en `dist_to_edge`.
+   - **Fix:** Ajustar `bounds_min.y` a `0.0` (o quitar la comprobación `p.y < bounds_min.y` que ya cubre el piso).
+   - **Si se omite:** Queda un parámetro editable en el inspector que engaña sobre dónde está el límite inferior real.
 
 ---
 
 ## Nice to have
 
-_None remaining._ All 3 nice-to-have items from this audit were resolved and moved to [Fixed (Already resolved)](#fixed-already-resolved).
+9. **Boilerplate repetido de UI y síntesis WAV entre `PlaneController` y `RingCircuitManager`** (`Assets/NACHITEN/scripts/plane_controller.gd:L334-534, L581-611`, `Assets/NACHITEN/scripts/ring_circuit_manager.gd:L303-433, L482-509`)
+   - **Qué es:** Ambos scripts construyen paneles `StyleBoxFlat`, `Label` con contorno y buffers `AudioStreamWAV` de 16 bits a 44.1 kHz desde cero.
+   - **Problema:** Si se cambia el estilo visual del HUD o el formato de audio, hay que editar código casi idéntico en dos archivos.
+   - **Fix:** No hace falta crear capas nuevas; si vuelven a tocarse, unificar la creación de labels/paneles en un pequeño helper compartido.
+   - **Si se omite:** Solo añade ~40-60 líneas extra de lectura y mantenimiento.
 
 ---
 
-**Verdict:** All audit items (**#1–#22**, including must-fix, should-fix, and nice-to-have) are resolved.  
-**Lean:** ~10 lines to delete (`low_poly_shading`, `MeshCollider`, duplicate key checks), plus unused Synty/FBX/depren cleanup.  
-**Not checked:** Binary `.blend`/`.fbx` contents (`SM_Veh_Plane_Stunt_01.blend`), third-party `Assets/Synty/PolygonStarter/` scenes/materials, and live Godot runtime execution in this pass.
+**Verdict:** Sano en lo principal (el smoke test headless pasa), pero conviene corregir primero el reinicio con `[R]` (#1), el filtro de aros en `ProceduralTerrain` (#2) y el solapamiento del cartel de choque (#3).
 
----
+**Lean:** -50 lines, -0 dependencies possible.
 
-## Fixed (Already resolved)
-
-1. **`explosion_speed` in `PlaneController` silently overwrites `PlaneDestruction`** (`Assets/NACHITEN/scripts/plane_controller.gd`, `Assets/NACHITEN/scripts/plane_destruction.gd:L9`) — **Fixed**
-   - **What this is:** Both `PlaneController` and `PlaneDestruction` exported `explosion_speed` for crash slow-motion tuning.
-   - **Problem:** `PlaneController` overwrote `_destruction.explosion_speed` in `_ready()` and `_on_crash()`, ignoring Inspector edits on `PlaneDestruction`.
-   - **Fix applied:** Removed `explosion_speed` and its assignments from `plane_controller.gd` so `PlaneDestruction` is the single source of truth.
-
-2. **`lerp(..., rate * delta)` can overshoot on frame hitches** (`Assets/NACHITEN/scripts/plane_controller.gd:L135,L157-158,L289`) — **Fixed**
-   - **What this is:** Smooths plane speed, pitch, yaw, and wing bank every physics frame.
-   - **Problem:** Passing `rate * delta` directly to `lerp()` could exceed `1.0` on lag spikes and overshoot target limits.
-   - **Fix applied:** Replaced all four calls with framerate-independent `1.0 - exp(-rate * delta)`.
-
-3. **`get_height_at` can produce `NaN` if noise drops below `-1.0`** (`Assets/NACHITEN/scripts/procedural_terrain.gd:L197`) — **Fixed**
-   - **What this is:** Converts 2D `FastNoiseLite` noise into terrain elevation using `pow(norm, 1.4)`.
-   - **Problem:** Unclamped `norm` could go slightly negative and produce `NaN` from `pow(negative, 1.4)`.
-   - **Fix applied:** Clamped `norm` via `clampf((n + 1.0) * 0.5, 0.0, 1.0)` before `pow()`.
-
-4. **`SmoothCamera._ready` crashes if `current_scene` is `null`** (`Assets/NACHITEN/scripts/smooth_camera.gd:L46-50`) — **Fixed**
-   - **What this is:** Automatically finds `PlayerPlane` when `target` is not assigned in the Inspector.
-   - **Problem:** Called `get_tree().current_scene.find_child(...)` without checking if `current_scene` was `null`.
-   - **Fix applied:** Fell back to `get_parent()` when `current_scene` is `null` and guarded `find_child` with `if root:`.
-
-5. **`_collect_ring_positions` misses rings inside a parent folder node** (`Assets/NACHITEN/scripts/procedural_terrain.gd:L88-92`) — **Fixed**
-   - **What this is:** Scans the scene for ring nodes so the terrain carves a clear canyon around them.
-   - **Problem:** Only looped over direct children of `root`, missing rings grouped inside container nodes.
-   - **Fix applied:** Switched to `root.find_children("*Ring*", "Node3D", true, false)`.
-
-6. **Pressing `R` freezes the game to rebuild 439,000 static terrain triangles** (`Assets/NACHITEN/scripts/procedural_terrain.gd`) — **Fixed**
-   - **What this is:** Builds the `380 × 580` terrain mesh and `HeightMapShape3D` collider on scene load.
-   - **Problem:** `reload_current_scene()` rebuilt the unchanged terrain every retry, and `get_height_at` previously called `sqrt()` on every vertex.
-   - **Fix applied:** `d_sq < r_clear_sq` squared-distance check was already applied in `get_height_at`; added a static `_terrain_cache` in `procedural_terrain.gd` so runtime retries reuse the built `ArrayMesh` and `HeightMapShape3D`.
-
-7. **No automated tests for flight, terrain math, or crash physics** (`scripts/test_smoke.gd`) — **Fixed**
-   - **What this is:** Headless Godot smoke test suite.
-   - **Problem:** Terrain normals, `NaN` clamping, ring clearance, boost math, and `explode()` physics had no automated check.
-   - **Fix applied:** Added `scripts/test_smoke.gd` verifying terrain normals (`y > 0`), no `NaN` heights, ring clearance, terrain cache hit, `PlaneController` boost math, and `PlaneDestruction.explode()`.
-
-8. **Export packs unused Synty assets and ring uses wrong path case** (`export_presets.cfg`, `Assets/NACHITEN/scenes/SM_Prop_Plane_Ring_01.tscn`) — **Fixed**
-   - **What this is:** Windows export filter, ring mesh path case, and unused legacy files.
-   - **Problem:** `export_filter="all_resources"` bundled unused assets, unused `.fbx`/`.depren` files remained in the repo, and `SM_Prop_Plane_Ring_01.tscn` previously used `res://assets/`.
-   - **Fix applied:** `res://Assets/` in `SM_Prop_Plane_Ring_01.tscn` was already fixed; updated `export_filter="scenes"` in `export_presets.cfg` and deleted `SM_Veh_Plane_Stunt_01.fbx`, `.fbx.import`, and `unidot_asset_database.res.depren`.
-
-9. **Dead options and leftovers from earlier refactors** (`Assets/NACHITEN/scripts/procedural_terrain.gd`, `Assets/NACHITEN/scripts/plane_controller.gd`) — **Fixed**
-   - **What this is:** Unused `low_poly_shading` export and `MeshCollider` lookup.
-   - **Problem:** Dead toggle in the Inspector and obsolete collider lookup.
-   - **Fix applied:** Removed `low_poly_shading` from `procedural_terrain.gd` and the `MeshCollider` block from `plane_controller.gd`.
-
-10. **Hardcoded keys duplicate and override `InputMap` actions** (`Assets/NACHITEN/scripts/plane_controller.gd`) — **Fixed**
-    - **What this is:** Flight input polling in `_process_speed()` and `_process_steering()`.
-    - **Problem:** Duplicate `Input.is_physical_key_pressed(...)` checks prevented clean `InputMap` remapping.
-    - **Fix applied:** Removed redundant `is_physical_key_pressed` checks so controls read exclusively from `InputMap` actions.
-
-11. **Fallback material assignment on plane parts is non-recursive** (`Assets/NACHITEN/scripts/plane_controller.gd`) — **Fixed**
-    - **What this is:** Applies `PolygonStarter_Mat_Plane_01_mat.tres` to plane mesh parts without an override material.
-    - **Problem:** Direct `get_children()` loop missed nested mesh parts in the `.blend` hierarchy.
-    - **Fix applied:** Extracted recursive `_apply_fallback_material_recursive()` helper.
-
-12. **Shared `PhysicsMaterial` allocated 30 times per crash** (`Assets/NACHITEN/scripts/plane_destruction.gd`) — **Fixed**
-    - **What this is:** Shared bounce/friction `PhysicsMaterial` for debris `RigidBody3D` pieces.
-    - **Problem:** `_create_debris_part()` allocated a new `PhysicsMaterial` per piece.
-    - **Fix applied:** Created `_debris_physics_material` once in `_ready()` and reused it across all debris parts.
-
-13. **`MeshNode.name` cache key assumes unique names across the hierarchy** (`Assets/NACHITEN/scripts/plane_destruction.gd`) — **Fixed**
-    - **What this is:** Caches `BoxShape3D` collision shapes per plane mesh part.
-    - **Problem:** Keying by `mesh_node.name` could collide if two nested sub-meshes shared a name.
-    - **Fix applied:** Keyed `_cached_shapes` by `mesh_node.get_instance_id()`.
-
-14. **`project.godot` still named `"Polygon_Starter"`** (`project.godot:L17`) — **Fixed**
-    - **What this is:** Window title / application name in `project.godot`.
-    - **Problem:** Previously showed `"Polygon_Starter"` when run from the editor.
-    - **Fix applied:** Already updated to `config/name="PlaneGame"`.
-
-15. **Mountain normals point underground, breaking snow and sunlight** (`Assets/NACHITEN/scripts/procedural_terrain.gd:L146-152`, `Assets/NACHITEN/shaders/mountain_terrain.gdshader:L29-51`) — **Fixed**
-    - **What this is:** Builds the surface normal for each generated mountain triangle.
-    - **Problem:** Both cross products gave a negative `y` value, pointing every triangle normal into the earth.
-    - **Fix applied:** Swapped the two vectors in both cross products; verified all 1,316,646 normals have `y > 0`.
-
-16. **Crash camera flips 180 degrees through the explosion** (`Assets/NACHITEN/scripts/smooth_camera.gd:L100-111`) — **Fixed**
-    - **What this is:** Pulls the camera back after a crash for a wide view of the wreckage.
-    - **Problem:** Overwriting `_crash_away_dir` with `drift.normalized()` flipped the camera ahead of the debris through the fireball and terrain.
-    - **Fix applied:** Removed the `drift` overwrite so the camera keeps the initial `_crash_away_dir` set in `on_target_destroyed`.
-
-17. **Debris fade-out runs one piece at a time and scales physics bodies to zero** (`Assets/NACHITEN/scripts/plane_destruction.gd`) — **Fixed**
-    - **What this is:** Faded out and deleted crash debris after impact.
-    - **Problem:** Missing `set_parallel(true)` shrank pieces sequentially and scaling `RigidBody3D` to `Vector3.ZERO` broke colliders.
-    - **Fix applied:** Removed the broken sequential `RigidBody3D` fade-out and leftover dead properties (`debris_mutual_collision_delay`, `spawned_rbs`, `plane_destroyed`).
-
-18. **Turning off the debug HUD disables the Game Over screen** (`Assets/NACHITEN/scripts/plane_controller.gd:L235-285`) — **Fixed**
-    - **What this is:** Shows the crash banner telling the player to press `R` to fly again.
-    - **Problem:** `_show_crash_hud()` returned early when `show_debug_hud` was `false`.
-    - **Fix applied:** Created a `CanvasLayer` on demand inside `_show_crash_hud()` when `_debug_hud_layer` is `null`.
-
-19. **Crash camera follows the left wing instead of the fuselage** (`Assets/NACHITEN/scripts/plane_destruction.gd:L136-138`) — **Fixed**
-    - **What this is:** Picks `main_fuselage_rb` for the crash camera to watch.
-    - **Problem:** Substring matching `"sm_veh_plane_stunt_01" in ...` matched every child part until the last wing.
-    - **Fix applied:** Matched the exact name: `part_lower == "sm_veh_plane_stunt_01" or "fuselage" in part_lower`.
-
-20. **Debris anti-burying fix never lifts the debris (plus 100× `.blend` scale bug)** (`Assets/NACHITEN/scripts/plane_destruction.gd:L72-78,L154-226`) — **Fixed**
-    - **What this is:** Spawns plane pieces clear of the terrain collider at their real world size.
-    - **Problem:** Pieces spawned buried at crash height and `RigidBody3D` reset the `0.01` `.blend` scale to `1.0`.
-    - **Fix applied:** Set `debris_container.top_level = true`, raised each `RigidBody3D` by `+1.5` on `Y`, orthonormalized the `RigidBody3D` basis, and applied `mesh_scale` to `Visual`, `BoxShape3D`, and `center_of_mass`.
-
-21. **Ring 5 is 3.4 km off course and all 9 rings link to a missing node** (`Assets/NACHITEN/scenes/plane_scene.tscn:L56-99`) — **Fixed**
-    - **What this is:** The 9 flight rings placed in the main level scene.
-    - **Problem:** `SM_Prop_Plane_Ring_05` was at `Z = 3595.1` and all 9 rings had `skeleton = NodePath("../../Demo_Objects")`.
-    - **Fix applied:** Moved `SM_Prop_Plane_Ring_05` to `(0, 30, 217.3)` and removed `skeleton = NodePath("../../Demo_Objects")` from all 9 rings.
-
-22. **Shader prewarm dummy runs forever and explosion smoke cuts off early** (`Assets/NACHITEN/scripts/plane_destruction.gd:L48`, `Assets/NACHITEN/scripts/explosion_vfx.gd:L71-80`) — **Fixed**
-    - **What this is:** Pre-compiles the explosion shader at launch and cleans up the explosion scene after it plays.
-    - **Problem:** `ShaderPrewarmDummy` stayed alive for the whole session, and `explosion_vfx.gd` freed itself at `1.3s` before `SmokeDebris` (`1.4s`) finished.
-    - **Fix applied:** Freed `dummy` after `0.1s`, and waited for the longest particle lifetime before `queue_free()`.
+**Not checked:** Ejecución interactiva con ventana/GPU (shaders en vivo, audio real y colisiones jugando con teclado), escenas de ejemplo de terceros en `Assets/Synty/` (sin código propio) y el binario exportado `build/windows/PlaneGame.exe`.

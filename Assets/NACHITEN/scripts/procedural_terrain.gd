@@ -103,9 +103,11 @@ func _collect_ring_positions() -> void:
 			root = get_tree().current_scene
 	if not root:
 		return
+	var rings_parent := root.find_child("Rings", false, false)
+	var candidates: Array = rings_parent.get_children() if rings_parent else root.find_children("*Ring*", "Node3D", true, false)
 	var ring_nodes: Array[Node3D] = []
-	for node in root.find_children("*Ring*", "Node3D", true, false):
-		if node is Node3D:
+	for node in candidates:
+		if node is RingCheckpoint:
 			ring_nodes.append(node as Node3D)
 	ring_nodes.sort_custom(func(a: Node3D, b: Node3D) -> bool:
 		return a.name.naturalnocasecmp_to(b.name) < 0

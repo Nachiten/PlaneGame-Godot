@@ -90,10 +90,12 @@ func _find_player_and_camera() -> void:
 	_camera = get_viewport().get_camera_3d()
 
 
-func _process(delta: float) -> void:
-	if Input.is_physical_key_pressed(KEY_R):
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
 		get_tree().reload_current_scene()
-		return
+
+
+func _process(delta: float) -> void:
 
 	if _bonus_flash_timer > 0.0:
 		_bonus_flash_timer = maxf(0.0, _bonus_flash_timer - delta)

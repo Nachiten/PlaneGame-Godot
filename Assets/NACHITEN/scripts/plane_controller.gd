@@ -244,6 +244,7 @@ func _process_steering(delta: float) -> void:
 	_smooth_yaw = lerp(_smooth_yaw, target_yaw, 1.0 - exp(-rotation_lerp * delta))
 
 	# 1. Cabeceo local (Pitch)
+	var prev_fwd: Vector3 = global_transform.basis.z
 	var pitch_amount: float = _smooth_pitch * deg_to_rad(pitch_speed) * delta
 	rotate_object_local(Vector3.RIGHT, pitch_amount)
 
@@ -254,7 +255,12 @@ func _process_steering(delta: float) -> void:
 		if absf(fwd.y) > max_y:
 			fwd.y = clampf(fwd.y, -max_y, max_y)
 			var horiz_len: float = sqrt(maxf(0.0, 1.0 - fwd.y * fwd.y))
-			var horiz_dir: Vector2 = Vector2(fwd.x, fwd.z).normalized() * horiz_len
+			var horiz_vec := Vector2(fwd.x, fwd.z)
+			if horiz_vec.length_squared() < 0.0001:
+				horiz_vec = Vector2(prev_fwd.x, prev_fwd.z)
+				if horiz_vec.length_squared() < 0.0001:
+					horiz_vec = Vector2(0.0, 1.0)
+			var horiz_dir: Vector2 = horiz_vec.normalized() * horiz_len
 			fwd.x = horiz_dir.x
 			fwd.z = horiz_dir.y
 			global_transform.basis.z = fwd.normalized()
@@ -340,7 +346,7 @@ func _show_crash_hud() -> void:
 	var panel := PanelContainer.new()
 	panel.name = "CrashBanner"
 	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	panel.position = Vector2(-180, 24)
+	panel.position = Vector2(-180, 84)
 	panel.custom_minimum_size = Vector2(360, 140)
 
 	var style := StyleBoxFlat.new()
