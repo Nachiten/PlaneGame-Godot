@@ -1,4 +1,3 @@
-class_name GameUIAudio
 extends RefCounted
 
 ## Helpers compartidos de UI (Label/StyleBoxFlat) y síntesis AudioStreamWAV (16-bit mono).

@@ -37,6 +37,7 @@ extends Node3D
 ## Material del terreno con shader de pasto, roca y nieve
 @export var terrain_material: Material = preload("res://Assets/NACHITEN/shaders/mountain_terrain_material.tres")
 
+@warning_ignore("unused_private_class_variable")
 @export_tool_button("Regenerar Terreno", "Reload") var _btn_regen := _regenerate_in_editor
 
 var _noise: FastNoiseLite = null

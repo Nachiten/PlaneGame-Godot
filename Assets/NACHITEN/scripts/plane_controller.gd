@@ -315,7 +315,7 @@ func _on_crash(contact_point: Vector3, impact_vel: Vector3) -> void:
 	# Notificar a la cámara suave para que siga los restos en tercera persona
 	var cam := get_viewport().get_camera_3d()
 	if cam and cam.has_method("on_target_destroyed"):
-		cam.on_target_destroyed(fuselage_debris if fuselage_debris else self)
+		cam.on_target_destroyed((fuselage_debris as Node3D) if fuselage_debris else (self as Node3D))
 
 	crashed.emit()
 
