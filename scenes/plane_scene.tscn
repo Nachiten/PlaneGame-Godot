@@ -1,0 +1,206 @@
+[gd_scene format=3 uid="uid://lhg2bo86v6yl"]
+
+[ext_resource type="PackedScene" uid="uid://c4lcadfuat25q" path="res://scenes/SM_Prop_Plane_Ring_01.tscn" id="1_lmd21"]
+[ext_resource type="Script" uid="uid://d1fximh51dxfx" path="res://scripts/plane_controller.gd" id="4_plane_ctrl"]
+[ext_resource type="Script" uid="uid://cw87ucib8v5j7" path="res://scripts/smooth_camera.gd" id="6_smooth_cam"]
+[ext_resource type="Script" uid="uid://ck4y1p6ulg8te" path="res://scripts/procedural_terrain.gd" id="7_terrain"]
+[ext_resource type="PackedScene" uid="uid://cjgh58ohjpfxa" path="res://models/SM_Veh_Plane_Stunt_01.blend" id="8_b4lf6"]
+[ext_resource type="Script" uid="uid://ffx252b1t4qi" path="res://scripts/plane_destruction.gd" id="8_destruction"]
+[ext_resource type="Material" uid="uid://dgesu72lmhifu" path="res://assets/Synty/PolygonStarter/Materials/Plane/PolygonStarter_Mat_Plane_01_mat.tres" id="9_0jx2i"]
+[ext_resource type="Material" uid="uid://bmnc0l3qv1jfs" path="res://assets/Synty/PolygonStarter/Materials/Misc/PolygonStarter_Mat_01_Glass_mat.tres" id="10_ihswf"]
+[ext_resource type="Script" uid="uid://cyt7tsw6n36c5" path="res://scripts/ring_circuit_manager.gd" id="11_circuit_mgr"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky01"]
+sky_horizon_color = Color(0.646, 0.654, 0.67, 1)
+ground_horizon_color = Color(0.646, 0.654, 0.67, 1)
+
+[sub_resource type="Sky" id="Sky_sky01"]
+sky_material = SubResource("ProceduralSkyMaterial_sky01")
+
+[sub_resource type="Environment" id="Environment_env01"]
+background_mode = 2
+sky = SubResource("Sky_sky01")
+tonemap_mode = 2
+ssao_enabled = true
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.66, 0.75, 0.85, 1)
+fog_density = 1.0
+fog_sky_affect = 0.35
+fog_depth_curve = 1.2
+fog_depth_begin = 550.0
+fog_depth_end = 1550.0
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(50000, 50000)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor_grass"]
+albedo_color = Color(0.32, 0.48, 0.26, 1)
+roughness = 0.95
+
+[sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_floor"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_plane01"]
+radius = 2.5
+
+[node name="PlaneScene" type="Node3D" unique_id=374902867]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=382600439]
+environment = SubResource("Environment_env01")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1222847379]
+transform = Transform3D(1, 0, 0, 0, 0.86603, 0.49999997, 0, -0.49999997, 0.86603, 0, 50, 0)
+shadow_enabled = true
+
+[node name="Floor" type="MeshInstance3D" parent="." unique_id=23099441]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3339844, 2.8168945, -11.350464)
+mesh = SubResource("PlaneMesh_floor")
+surface_material_override/0 = SubResource("StandardMaterial3D_floor_grass")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="Floor" unique_id=1818997313]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor/StaticBody3D" unique_id=1373883054]
+shape = SubResource("WorldBoundaryShape3D_floor")
+
+[node name="ProceduralTerrain" type="Node3D" parent="." unique_id=1188268845]
+script = ExtResource("7_terrain")
+
+[node name="RingCircuitManager" type="Node" parent="." unique_id=159273681]
+script = ExtResource("11_circuit_mgr")
+
+[node name="Rings" type="Node3D" parent="." unique_id=837585811]
+
+[node name="SM_Prop_Plane_Ring_01" parent="Rings" unique_id=1917902691 instance=ExtResource("1_lmd21")]
+transform = Transform3D(1, 0, 0, 0, 0.999201, 0.039968, 0, -0.039968, 0.999201, 0, 320, 95)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_02" parent="Rings" unique_id=1761632073 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.977802, 0.014599, 0.20902, 0, 0.99757, -0.069673, -0.209529, 0.068127, 0.975426, 0, 325, 220)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_03" parent="Rings" unique_id=120168529 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.917556, 0.071767, 0.391077, 0, 0.983576, -0.180497, -0.397607, 0.165616, 0.902485, 30, 315, 360)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_04" parent="Rings" unique_id=897139908 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.836048, 0.200193, 0.510829, 0, 0.931055, -0.364878, -0.548656, 0.305056, 0.778407, 95, 285, 510)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_05" parent="Rings" unique_id=1646347097 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.77193, 0.228903, 0.593066, 0, 0.932923, -0.360076, -0.635707, 0.277953, 0.720152, 200, 210, 670)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_06" parent="Rings" unique_id=1210008491 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.789352, -0.156221, 0.593732, 0, 0.967084, 0.254457, -0.613941, -0.200856, 0.76337, 340, 125, 840)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_07" parent="Rings" unique_id=1213149799 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.884918, 0.171436, 0.433047, 0, 0.92979, -0.36809, -0.465746, 0.325729, 0.822788, 480, 185, 1020)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_08" parent="Rings" unique_id=778745600 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.894427, 0.124833, -0.429438, 0, 0.960252, 0.279135, 0.447214, -0.249666, 0.858876, 580, 100, 1210)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_09" parent="Rings" unique_id=1164176537 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.725953, -0.177696, -0.664392, 0, 0.966045, -0.258375, 0.687745, 0.187568, 0.701303, 480, 165, 1410)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_10" parent="Rings" unique_id=645388358 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.687745, 0.162215, -0.707597, 0, 0.974715, 0.223452, 0.725953, -0.153678, 0.670355, 300, 95, 1600)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_11" parent="Rings" unique_id=1329747683 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.727013, 0.245973, -0.641053, 0, 0.933631, 0.358236, 0.686624, -0.260442, 0.678762, 110, 155, 1780)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_12" parent="Rings" unique_id=385311882 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.789352, 0.191815, -0.583207, 0, 0.94994, 0.312432, 0.613941, -0.246619, 0.749837, -60, 250, 1960)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_13" parent="Rings" unique_id=2124162512 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.97855, -0.031457, -0.203595, 0, 0.988273, -0.152696, 0.20601, 0.149421, 0.967075, -200, 325, 2140)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_14" parent="Rings" unique_id=1351600735 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.884918, 0.227223, 0.406558, 0, 0.872917, -0.487869, -0.465746, 0.431724, 0.77246, -240, 295, 2330)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_15" parent="Rings" unique_id=755515843 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.707107, 0.19984, 0.67828, 0, 0.959233, -0.282617, -0.707107, 0.19984, 0.67828, -140, 175, 2520)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_16" parent="Rings" unique_id=1674851247 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.668965, -0.187141, 0.71935, 0, 0.967786, 0.251772, -0.743294, -0.168427, 0.647415, 40, 100, 2700)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_17" parent="Rings" unique_id=890563404 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.687745, 0.174977, 0.70455, 0, 0.970518, -0.24103, -0.725953, 0.165767, 0.667468, 240, 170, 2880)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_18" parent="Rings" unique_id=539531286 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.784883, -0.256345, 0.564133, 0, 0.910414, 0.413698, -0.619644, -0.324704, 0.714569, 430, 105, 3060)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_19" parent="Rings" unique_id=2096154858 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.928477, -0.156384, 0.336861, 0, 0.907025, 0.421076, -0.371391, -0.390959, 0.842152, 580, 215, 3250)
+cast_shadow = 0
+
+[node name="SM_Prop_Plane_Ring_20" parent="Rings" unique_id=1793658876 instance=ExtResource("1_lmd21")]
+transform = Transform3D(0.928477, -0.156384, 0.336861, 0, 0.907025, 0.421076, -0.371391, -0.390959, 0.842152, 660, 315, 3450)
+cast_shadow = 0
+
+[node name="PlayerPlane" type="CharacterBody3D" parent="." unique_id=988613104]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 320, 0)
+script = ExtResource("4_plane_ctrl")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PlayerPlane" unique_id=47915910]
+shape = SubResource("SphereShape3D_plane01")
+
+[node name="PlaneDestruction" type="Node" parent="PlayerPlane" unique_id=1255296598]
+script = ExtResource("8_destruction")
+
+[node name="SM_Veh_Plane_Stunt_01" parent="PlayerPlane" unique_id=333953076 instance=ExtResource("8_b4lf6")]
+
+[node name="SM_Veh_Plane_Stunt_01" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="0" unique_id=2017824158]
+surface_material_override/0 = ExtResource("9_0jx2i")
+
+[node name="SM_Veh_Plane_Stunt_01_Cockpit_Stick" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="1" unique_id=937891942]
+surface_material_override/0 = ExtResource("9_0jx2i")
+
+[node name="SM_Veh_Plane_Stunt_01_Crop_Duster" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="2" unique_id=305022998]
+surface_material_override/0 = ExtResource("9_0jx2i")
+
+[node name="SM_Veh_Plane_Stunt_01_Flap_fl_01" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="5" unique_id=634090302]
+surface_material_override/0 = ExtResource("9_0jx2i")
+
+[node name="SM_Veh_Plane_Stunt_01_Flap_fl_02" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="6" unique_id=836470925]
+surface_material_override/0 = ExtResource("9_0jx2i")
+
+[node name="SM_Veh_Plane_Stunt_01_Flap_fr_01" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="7" unique_id=1276557807]
+surface_material_override/0 = ExtResource("9_0jx2i")
+
+[node name="SM_Veh_Plane_Stunt_01_Flap_fr_02" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="8" unique_id=1734835203]
+surface_material_override/0 = ExtResource("9_0jx2i")
+
+[node name="SM_Veh_Plane_Stunt_01_Flap_rl_01" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="9" unique_id=1202808894]
+surface_material_override/0 = ExtResource("9_0jx2i")
+
+[node name="SM_Veh_Plane_Stunt_01_Flap_rr_01" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="10" unique_id=1142312276]
+surface_material_override/0 = ExtResource("9_0jx2i")
+
+[node name="SM_Veh_Plane_Stunt_01_Flap_Tail" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="11" unique_id=454743362]
+surface_material_override/0 = ExtResource("9_0jx2i")
+
+[node name="SM_Veh_Plane_Stunt_01_Glass" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="12" unique_id=947408153]
+surface_material_override/0 = ExtResource("10_ihswf")
+
+[node name="SM_Veh_Plane_Stunt_01_Prop" parent="PlayerPlane/SM_Veh_Plane_Stunt_01" index="16" unique_id=1638346315]
+surface_material_override/0 = ExtResource("9_0jx2i")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=2031219098]
+transform = Transform3D(-1, -1.0658142e-14, 1.5099579e-07, 6.25373e-08, 0.91020143, 0.41416594, -1.3743659e-07, 0.41416594, -0.91020143, 0, 38.201576, -12.943382)
+current = true
+script = ExtResource("6_smooth_cam")
+
+[editable path="PlayerPlane/SM_Veh_Plane_Stunt_01"]

@@ -27,9 +27,9 @@ Follow these steps to export, package, tag, and push a new version of PlaneGame.
    * Verify exit code `0` and `[ DONE ] savepack`.
 
 4. **Package the release `.zip` (Mandatory)**
-   * Always package the exported `build/windows/PlaneGame.exe` into `build/windows/PlaneGame_v<version>.zip` using the repo's packaging script (`scripts/package_release.py`):
+   * Always package the exported `build/windows/PlaneGame.exe` into `build/windows/PlaneGame_v<version>.zip` using the repo's packaging script (`tools/package_release.py`):
      ```powershell
-     python scripts/package_release.py <version>
+     python tools/package_release.py <version>
      ```
    * Note: `build/` is gitignored and may require `BypassSandbox: true`. If the `python` command is unavailable in the environment, use PowerShell `Compress-Archive` as a fallback to produce `build/windows/PlaneGame_v<version>.zip`.
    * Verify `build/windows/PlaneGame_v<version>.zip` exists and check its size.
