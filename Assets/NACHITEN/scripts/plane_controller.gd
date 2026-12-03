@@ -2,6 +2,8 @@ extends CharacterBody3D
 
 signal crashed
 
+const GameUIAudio := preload("res://Assets/NACHITEN/scripts/game_ui_audio.gd")
+
 ## Casual Flight Controller
 ## Controles:
 ##   W / Flecha Arriba  → Inclinar hacia abajo (Pitch down / picar)
@@ -69,7 +71,7 @@ signal crashed
 ## Activar advertencia y destrucción al salir de los límites del terreno
 @export var enforce_map_bounds: bool = true
 ## Coordenadas mínimas permitidas (X, Y, Z)
-@export var bounds_min: Vector3 = Vector3(-850.0, -50.0, -350.0)
+@export var bounds_min: Vector3 = Vector3(-850.0, 0.0, -350.0)
 ## Coordenadas máximas permitidas (X, Y, Z)
 @export var bounds_max: Vector3 = Vector3(1350.0, 600.0, 3750.0)
 ## Distancia al borde donde aparece la advertencia
@@ -349,40 +351,14 @@ func _show_crash_hud() -> void:
 	panel.position = Vector2(-180, 84)
 	panel.custom_minimum_size = Vector2(360, 140)
 
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.02, 0.02, 0.88)
-	style.border_color = Color(1.0, 0.25, 0.1, 0.9)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	style.content_margin_top = 16.0
-	style.content_margin_bottom = 16.0
-	style.content_margin_left = 20.0
-	style.content_margin_right = 20.0
+	var style := GameUIAudio.make_panel_style(Color(0.08, 0.02, 0.02, 0.88), Color(1.0, 0.25, 0.1, 0.9), 2, 10, 20.0, 16.0)
 	panel.add_theme_stylebox_override("panel", style)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
-
-	var title := Label.new()
-	title.text = "¡TE LA PUSISTE!"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color(1.0, 0.3, 0.15))
-	vbox.add_child(title)
-
-	var desc := Label.new()
-	desc.text = "El avión quedó hecho pelota."
-	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc.add_theme_font_size_override("font_size", 14)
-	desc.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
-	vbox.add_child(desc)
-
-	var hint := Label.new()
-	hint.text = "Tocá [ R ] para volver a volar"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 16)
-	hint.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
-	vbox.add_child(hint)
+	vbox.add_child(GameUIAudio.make_label("¡TE LA PUSISTE!", 28, Color(1.0, 0.3, 0.15), HORIZONTAL_ALIGNMENT_CENTER, 0))
+	vbox.add_child(GameUIAudio.make_label("El avión quedó hecho pelota.", 14, Color(0.9, 0.9, 0.9), HORIZONTAL_ALIGNMENT_CENTER, 0))
+	vbox.add_child(GameUIAudio.make_label("Tocá [ R ] para volver a volar", 16, Color(1.0, 0.9, 0.4), HORIZONTAL_ALIGNMENT_CENTER, 0))
 
 	panel.add_child(vbox)
 	crash_layer.add_child(panel)
@@ -415,13 +391,9 @@ func _setup_debug_hud() -> void:
 	bg.size = Vector2(330, 72)
 	_debug_hud_layer.add_child(bg)
 
-	_debug_label = Label.new()
+	_debug_label = GameUIAudio.make_label("", 12, Color(0.9, 0.95, 1.0, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 3, 0.9)
 	_debug_label.name = "TelemetryText"
 	_debug_label.position = Vector2(18, 16)
-	_debug_label.add_theme_font_size_override("font_size", 12)
-	_debug_label.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0, 1.0))
-	_debug_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
-	_debug_label.add_theme_constant_override("outline_size", 3)
 	_debug_hud_layer.add_child(_debug_label)
 
 
@@ -450,23 +422,13 @@ func _setup_controls_hud() -> void:
 	panel.position = Vector2(-196, 12)
 	panel.custom_minimum_size = Vector2(184, 0)
 
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.08, 0.12, 0.70)
-	style.border_color = Color(0.7, 0.85, 1.0, 0.35)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 10.0
-	style.content_margin_right = 10.0
-	style.content_margin_top = 8.0
-	style.content_margin_bottom = 8.0
+	var style := GameUIAudio.make_panel_style(Color(0.05, 0.08, 0.12, 0.70), Color(0.7, 0.85, 1.0, 0.35), 1, 6, 10.0, 8.0)
 	panel.add_theme_stylebox_override("panel", style)
 
-	var label := Label.new()
-	label.text = "CONTROLES  [F4]\nW / S     Cabeceo\nA / D     Virar\nShift     Boost\nCtrl      Frenar\nR         Reiniciar\nF3        Debug"
-	label.add_theme_font_size_override("font_size", 12)
-	label.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
-	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
-	label.add_theme_constant_override("outline_size", 2)
+	var label := GameUIAudio.make_label(
+		"CONTROLES  [F4]\nW / S     Cabeceo\nA / D     Virar\nShift     Boost\nCtrl      Frenar\nR         Reiniciar\nF3        Debug",
+		12, Color(0.9, 0.95, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 2, 0.85
+	)
 	panel.add_child(label)
 
 	_controls_hud_layer.add_child(panel)
@@ -483,24 +445,13 @@ func _setup_boost_hud() -> void:
 	container.position = Vector2(-130, -82)
 	container.custom_minimum_size = Vector2(260, 30)
 
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.05, 0.08, 0.12, 0.72)
-	panel_style.border_color = Color(0.35, 0.75, 1.0, 0.55)
-	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(6)
-	panel_style.content_margin_left = 10.0
-	panel_style.content_margin_right = 10.0
-	panel_style.content_margin_top = 6.0
-	panel_style.content_margin_bottom = 6.0
+	var panel_style := GameUIAudio.make_panel_style(Color(0.05, 0.08, 0.12, 0.72), Color(0.35, 0.75, 1.0, 0.55), 1, 6, 10.0, 6.0)
 	container.add_theme_stylebox_override("panel", panel_style)
 
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 10)
 
-	_boost_label = Label.new()
-	_boost_label.text = "BOOST"
-	_boost_label.add_theme_font_size_override("font_size", 12)
-	_boost_label.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
+	_boost_label = GameUIAudio.make_label("BOOST", 12, Color(0.85, 0.95, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 0)
 	hbox.add_child(_boost_label)
 
 	_boost_bar = ProgressBar.new()
@@ -525,18 +476,12 @@ func _setup_boost_hud() -> void:
 	container.add_child(hbox)
 	_boost_hud_layer.add_child(container)
 
-	_bounds_warning_label = Label.new()
+	_bounds_warning_label = GameUIAudio.make_label("¡VOLVÉ AL CAÑÓN! LÍMITE DEL MAPA", 20, Color(1.0, 0.28, 0.2), HORIZONTAL_ALIGNMENT_CENTER, 4, 0.9)
 	_bounds_warning_label.name = "BoundsWarningLabel"
-	_bounds_warning_label.text = "¡VOLVÉ AL CAÑÓN! LÍMITE DEL MAPA"
 	_bounds_warning_label.visible = false
 	_bounds_warning_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_bounds_warning_label.position = Vector2(-200, 96)
 	_bounds_warning_label.custom_minimum_size = Vector2(400, 32)
-	_bounds_warning_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_bounds_warning_label.add_theme_font_size_override("font_size", 20)
-	_bounds_warning_label.add_theme_color_override("font_color", Color(1.0, 0.28, 0.2))
-	_bounds_warning_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
-	_bounds_warning_label.add_theme_constant_override("outline_size", 4)
 	_boost_hud_layer.add_child(_bounds_warning_label)
 
 
@@ -587,27 +532,13 @@ func _update_boost_hud() -> void:
 func _setup_engine_audio() -> void:
 	const SAMPLE_RATE := 44100
 	const NUM_SAMPLES := 44100 # 1.0s exacto -> ciclos enteros de 55/110/165 Hz (loop sin cortes)
-	var data := PackedByteArray()
-	data.resize(NUM_SAMPLES * 2)
-
-	for i in range(NUM_SAMPLES):
-		var t: float = float(i) / float(SAMPLE_RATE)
-		var hum: float = (
+	var wav := GameUIAudio.build_wav(NUM_SAMPLES, func(t: float) -> float:
+		return (
 			sin(TAU * 55.0 * t) * 0.55
 			+ sin(TAU * 110.0 * t) * 0.30
 			+ sin(TAU * 165.0 * t) * 0.12
-		)
-		var clamped: int = clampi(int(hum * 0.35 * 32767.0), -32768, 32767)
-		data.encode_s16(i * 2, clamped)
-
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = SAMPLE_RATE
-	wav.stereo = false
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_begin = 0
-	wav.loop_end = NUM_SAMPLES
-	wav.data = data
+		) * 0.35
+	, true, SAMPLE_RATE)
 
 	_engine_player = AudioStreamPlayer.new()
 	_engine_player.name = "EngineHumPlayer"

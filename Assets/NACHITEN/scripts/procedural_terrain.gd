@@ -146,17 +146,15 @@ func generate_terrain() -> void:
 	var half_x: float = terrain_size.x * 0.5
 	var half_z: float = terrain_size.y * 0.5
 
-	# 1. Precalcular elevaciones en arrays contiguos para máximo rendimiento
-	var heights: Array = []
-	heights.resize(res_z)
+	# 1. Precalcular elevaciones en un único array contiguo para máximo rendimiento
+	var heights := PackedFloat32Array()
+	heights.resize(res_x * res_z)
 	for j in range(res_z):
-		var row := PackedFloat32Array()
-		row.resize(res_x)
 		var wz: float = center_offset.z - half_z + float(j) * step_z
+		var row_off: int = j * res_x
 		for i in range(res_x):
 			var wx: float = center_offset.x - half_x + float(i) * step_x
-			row[i] = get_height_at(wx, wz)
-		heights[j] = row
+			heights[row_off + i] = get_height_at(wx, wz)
 
 	# 2. Construir geometría optimizada mediante ArrayMesh directo
 	var quads_x: int = res_x - 1
@@ -172,17 +170,17 @@ func generate_terrain() -> void:
 	for j in range(quads_z):
 		var z0: float = center_offset.z - half_z + float(j) * step_z
 		var z1: float = z0 + step_z
-		var row0: PackedFloat32Array = heights[j]
-		var row1: PackedFloat32Array = heights[j + 1]
+		var row0_off: int = j * res_x
+		var row1_off: int = (j + 1) * res_x
 
 		for i in range(quads_x):
 			var x0: float = center_offset.x - half_x + float(i) * step_x
 			var x1: float = x0 + step_x
 
-			var p00 := Vector3(x0, row0[i], z0)
-			var p10 := Vector3(x1, row0[i + 1], z0)
-			var p01 := Vector3(x0, row1[i], z1)
-			var p11 := Vector3(x1, row1[i + 1], z1)
+			var p00 := Vector3(x0, heights[row0_off + i], z0)
+			var p10 := Vector3(x1, heights[row0_off + i + 1], z0)
+			var p01 := Vector3(x0, heights[row1_off + i], z1)
+			var p11 := Vector3(x1, heights[row1_off + i + 1], z1)
 
 			# Triángulo 1 (p00, p10, p11)
 			var n1: Vector3 = (p11 - p00).cross(p10 - p00).normalized()
@@ -217,17 +215,7 @@ func generate_terrain() -> void:
 		shape.map_width = res_x
 		shape.map_depth = res_z
 
-		var map_data := PackedFloat32Array()
-		map_data.resize(res_x * res_z)
-
-		var data_idx: int = 0
-		for j in range(res_z):
-			var row: PackedFloat32Array = heights[j]
-			for i in range(res_x):
-				map_data[data_idx] = row[i]
-				data_idx += 1
-
-		shape.map_data = map_data
+		shape.map_data = heights
 		_collision_shape.shape = shape
 		
 		# Alinear la escala y posición del collider con la cuadrícula procedural
@@ -259,41 +247,31 @@ func get_height_at(world_x: float, world_z: float) -> float:
 		var r_clear: float = ring_clear_radius
 		var r_clear_sq: float = r_clear * r_clear
 		var count: int = _ring_positions.size()
-		if count == 1:
-			var rp: Vector3 = _ring_positions[0]
-			var dx: float = world_x - rp.x
-			var dz: float = world_z - rp.z
+		var num_segments: int = 1 if count == 1 else count - 1
+		for i in range(num_segments):
+			var a: Vector3 = _ring_positions[i]
+			var b: Vector3 = _ring_positions[0] if count == 1 else _ring_positions[i + 1]
+			if world_x < minf(a.x, b.x) - r_clear or world_x > maxf(a.x, b.x) + r_clear:
+				continue
+			if world_z < minf(a.z, b.z) - r_clear or world_z > maxf(a.z, b.z) + r_clear:
+				continue
+			var abx: float = b.x - a.x
+			var abz: float = b.z - a.z
+			var ab_len_sq: float = abx * abx + abz * abz
+			var t: float = 0.0
+			if ab_len_sq > 0.0001:
+				t = clampf(((world_x - a.x) * abx + (world_z - a.z) * abz) / ab_len_sq, 0.0, 1.0)
+			var cx: float = a.x + abx * t
+			var cz: float = a.z + abz * t
+			var dx: float = world_x - cx
+			var dz: float = world_z - cz
 			var d_sq: float = dx * dx + dz * dz
 			if d_sq < r_clear_sq:
 				var ring_factor: float = sqrt(d_sq) / r_clear
 				ring_factor = ring_factor * ring_factor * (3.0 - 2.0 * ring_factor)
-				var max_allowed: float = maxf(0.0, rp.y - 14.0)
+				var path_y: float = lerpf(a.y, b.y, t)
+				var max_allowed: float = maxf(0.0, path_y - 14.0)
 				h = minf(h, lerpf(max_allowed, h, ring_factor))
-		else:
-			for i in range(count - 1):
-				var a: Vector3 = _ring_positions[i]
-				var b: Vector3 = _ring_positions[i + 1]
-				if world_x < minf(a.x, b.x) - r_clear or world_x > maxf(a.x, b.x) + r_clear:
-					continue
-				if world_z < minf(a.z, b.z) - r_clear or world_z > maxf(a.z, b.z) + r_clear:
-					continue
-				var abx: float = b.x - a.x
-				var abz: float = b.z - a.z
-				var ab_len_sq: float = abx * abx + abz * abz
-				var t: float = 0.0
-				if ab_len_sq > 0.0001:
-					t = clampf(((world_x - a.x) * abx + (world_z - a.z) * abz) / ab_len_sq, 0.0, 1.0)
-				var cx: float = a.x + abx * t
-				var cz: float = a.z + abz * t
-				var dx: float = world_x - cx
-				var dz: float = world_z - cz
-				var d_sq: float = dx * dx + dz * dz
-				if d_sq < r_clear_sq:
-					var ring_factor: float = sqrt(d_sq) / r_clear
-					ring_factor = ring_factor * ring_factor * (3.0 - 2.0 * ring_factor)
-					var path_y: float = lerpf(a.y, b.y, t)
-					var max_allowed: float = maxf(0.0, path_y - 14.0)
-					h = minf(h, lerpf(max_allowed, h, ring_factor))
 
 	# 3. Suavizar los bordes exteriores del terreno hacia Y=0 para evitar cortes bruscos
 	const EDGE_FADE := 180.0

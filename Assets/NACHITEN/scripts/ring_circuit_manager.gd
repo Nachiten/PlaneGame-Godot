@@ -15,6 +15,7 @@ enum GameState { READY, PLAYING, WON, LOST_TIME, LOST_CRASH }
 
 const SAVE_PATH := "user://circuit_save.cfg"
 const RingCheckpointScript := preload("res://Assets/NACHITEN/scripts/ring_checkpoint.gd")
+const GameUIAudio := preload("res://Assets/NACHITEN/scripts/game_ui_audio.gd")
 
 var _state: GameState = GameState.READY
 var _rings: Array[RingCheckpointScript] = []
@@ -314,15 +315,7 @@ func _setup_hud() -> void:
 	top_panel.position = Vector2(-300, 12)
 	top_panel.custom_minimum_size = Vector2(600, 44)
 
-	var top_style := StyleBoxFlat.new()
-	top_style.bg_color = Color(0.05, 0.08, 0.12, 0.72)
-	top_style.border_color = Color(1.0, 0.82, 0.2, 0.65)
-	top_style.set_border_width_all(1)
-	top_style.set_corner_radius_all(8)
-	top_style.content_margin_left = 16.0
-	top_style.content_margin_right = 16.0
-	top_style.content_margin_top = 8.0
-	top_style.content_margin_bottom = 8.0
+	var top_style := GameUIAudio.make_panel_style(Color(0.05, 0.08, 0.12, 0.72), Color(1.0, 0.82, 0.2, 0.65), 1, 8, 16.0, 8.0)
 	top_panel.add_theme_stylebox_override("panel", top_style)
 
 	var hbox := HBoxContainer.new()
@@ -408,15 +401,7 @@ func _setup_hud() -> void:
 func _show_end_banner(title_text: String, desc_text: String, accent: Color, bg: Color) -> void:
 	if not _end_panel:
 		return
-	var style := StyleBoxFlat.new()
-	style.bg_color = bg
-	style.border_color = accent
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	style.content_margin_top = 16.0
-	style.content_margin_bottom = 16.0
-	style.content_margin_left = 20.0
-	style.content_margin_right = 20.0
+	var style := GameUIAudio.make_panel_style(bg, accent, 2, 10, 20.0, 16.0)
 	_end_panel.add_theme_stylebox_override("panel", style)
 
 	_end_title.text = title_text
@@ -426,13 +411,7 @@ func _show_end_banner(title_text: String, desc_text: String, accent: Color, bg: 
 
 
 func _make_hud_label(text: String, font_size: int, color: Color) -> Label:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", font_size)
-	lbl.add_theme_color_override("font_color", color)
-	lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
-	lbl.add_theme_constant_override("outline_size", 3)
-	return lbl
+	return GameUIAudio.make_label(text, font_size, color)
 
 
 func _load_best_time() -> void:
@@ -484,11 +463,7 @@ func _play_win_sfx() -> void:
 func _build_chime_wav(notes: Array, total_dur: float) -> AudioStreamWAV:
 	const SAMPLE_RATE := 44100
 	var num_samples: int = int(total_dur * SAMPLE_RATE)
-	var data := PackedByteArray()
-	data.resize(num_samples * 2)
-
-	for i in range(num_samples):
-		var t: float = float(i) / float(SAMPLE_RATE)
+	return GameUIAudio.build_wav(num_samples, func(t: float) -> float:
 		var sample: float = 0.0
 		for note in notes:
 			var start: float = float(note["start"])
@@ -499,16 +474,8 @@ func _build_chime_wav(notes: Array, total_dur: float) -> AudioStreamWAV:
 				var freq: float = float(note["freq"])
 				var tone: float = sin(TAU * freq * nt) * 0.8 + sin(TAU * freq * 2.0 * nt) * 0.2
 				sample += tone * env * 0.45
-
-		var clamped: int = clampi(int(sample * 32767.0), -32768, 32767)
-		data.encode_s16(i * 2, clamped)
-
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = SAMPLE_RATE
-	wav.stereo = false
-	wav.data = data
-	return wav
+		return sample
+	)
 
 
 func _spawn_ring_particles(world_pos: Vector3, is_final: bool) -> void:
