@@ -109,6 +109,18 @@ func _process(_delta: float) -> bool:
 	plane._check_map_bounds()
 	assert(plane._is_destroyed, "Out-of-bounds position did not trigger crash")
 
+	# 7. NetSession default offline state, nickname fallback, host/leave cleanup
+	var net_session := root.get_node_or_null("NetSession")
+	assert(net_session != null, "NetSession autoload missing")
+	assert(not net_session.is_online(), "NetSession should start offline")
+	var default_nick: String = net_session.resolve_nickname("")
+	assert(default_nick.begins_with("Player") and default_nick.length() == 10, "Invalid default nickname: %s" % default_nick)
+	var host_err: Error = net_session.host(17777, "Ace")
+	assert(host_err == OK and net_session.is_online() and net_session.is_host(), "NetSession.host failed")
+	assert(net_session.players.get(1) == "Ace", "Host nickname not registered")
+	net_session.leave()
+	assert(not net_session.is_online() and net_session.players.is_empty(), "NetSession.leave did not clean up")
+
 	print("SMOKE_TEST_PASSED")
 	_inst.queue_free()
 	_quitting = true

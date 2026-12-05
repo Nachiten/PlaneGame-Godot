@@ -16,7 +16,11 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 config/name="PlaneGame"
 config/version="1.2.2"
-run/main_scene="uid://lhg2bo86v6yl"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/show_image=false
+
+[autoload]
+
+NetSession="*res://scripts/net_session.gd"
